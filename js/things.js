@@ -102,7 +102,7 @@ function kitchenThings(zN, zS, x0, yb) {
 }
 
 // ── 소리 나는 것 ──
-let pianoOpen = () => {}; export const setPiano = f => { pianoOpen = f; }; export const PIANO = { x: -24.56, y: F + .75, z: S - .5 };
+let pianoOpen = () => {}; export const setPiano = f => { pianoOpen = f; }; export const PIANO = { x: -24.56, y: F + .75, z: S - .5 }, STOOL = { i: 'piano', back: 1, x: -24.6, y: F + .51, z: 6.14, yaw: PI };
 function sounders() {
   add({ id: 'piano', ...PIANO, r: .5, verb: () => '피아노 치기', open: () => pianoOpen() });
   for (const [i, x, z] of [[1, -23.66, S - .45], [2, -21.32, S - .73]]) { const t = add({ id: 'guitar' + i, x, y: y + .55, z, r: .2, verb: () => '기타 튕기기', hit() { play('strum', t, i * 2); } }); }
