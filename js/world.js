@@ -215,10 +215,16 @@ export function buildNature(scene) {
 }
 
 // 은색 준중형 세단 (번호판은 비워 둠)
-export function buildCar(B, x, z) {
+const PI2 = Math.PI / 2;
+// 몸체와 바퀴를 따로 만들어 움직이게 한다. 앞은 -x
+export function buildCar(parent) {
+  const x = 0, z = 0, B = new Builder('car'), wheels = [];
   const S = (pts, half, k, taper = 0, bev = .05) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: half * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 3, curveSegments: 4 }), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, (p.getZ(i) - half) * (1 - taper * Math.max(0, p.getY(i) - .9))); g.computeVertexNormals(); B.geo(k, g, x, 0, z); };
   S([[-2.18, .3], [-2.22, .55], [-2.15, .74], [-1.9, .83], [-1.0, .96], [1.5, 1.0], [2.05, .97], [2.2, .8], [2.2, .4], [2.1, .28]], .82, 'carpaint'); S([[-1.02, .96], [-.28, 1.38], [.2, 1.44], [.75, 1.41], [1.6, 1.0]], .74, 'carglass', .32, .03); S([[-.32, 1.4], [.2, 1.45], [.75, 1.42], [.68, 1.45], [.2, 1.48], [-.25, 1.43]], .6, 'carpaint', .1, .03);
-  for (const a of [-1.36, 1.3]) for (const s of [-1, 1]) { const w = z + s * .8; B.geo('rubber', new THREE.CylinderGeometry(.32, .32, .2, 28), x + a, .32, w, 0, Math.PI / 2).geo('chrome', new THREE.CylinderGeometry(.2, .2, .21, 20), x + a, .32, w, 0, Math.PI / 2).geo('black', new THREE.CylinderGeometry(.37, .37, .16, 28), x + a, .34, w - s * .03, 0, Math.PI / 2); for (let i = 0; i < 5; i++) B.obox('grey', x + a, .32, w + s * .105, .03, .38, .01, 0, 0, i * Math.PI / 5); }
+  for (const a of [-1.36, 1.3]) for (const s of [-1, 1]) { const w = s * .8; B.geo('black', new THREE.CylinderGeometry(.37, .37, .16, 28), a, .34, w - s * .03, 0, PI2); const W = new Builder('wheel'); W.geo('rubber', new THREE.CylinderGeometry(.32, .32, .2, 28), 0, 0, 0, 0, PI2).geo('chrome', new THREE.CylinderGeometry(.2, .2, .21, 20), 0, 0, 0, 0, PI2); for (let i = 0; i < 5; i++) W.obox('grey', 0, 0, s * .105, .03, .38, .01, 0, 0, i * Math.PI / 5); wheels.push({ W, a, w }); }
   for (const s of [-1, 1]) { const w = z + s; B.obox('carpaint', x - .75, 1.02, z + s * .93, .12, .13, .18).box('chrome', x - .9, .955, z + s * .865, x + 1.4, .975, z + s * .875, false).obox('white', x - 2.1, .7, z + s * .62, .2, .14, .36, s * .3).obox('red', x + 2.16, .82, z + s * .62, .14, .15, .36); for (const d of [-.05, .85]) B.box('chrome', x + d, .84, z + s * .872, x + d + .16, .865, z + s * .895, false); for (const d of [-.72, .2, 1.05]) B.box('grey', x + d, .4, z + s * .871, x + d + .008, .95, z + s * .874, false); B.obox('carpaint', x + .22, 1.2, z + s * .725, .07, .42, .03, 0, s * .2); void w; }
-  B.box('black', x - 2.285, .36, z - .5, x - 2.26, .52, z + .5, false).box('chrome', x - 2.28, .6, z - .3, x - 2.25, .68, z + .3, false).box('sack', x - 2.3, .42, z - .26, x - 2.28, .53, z + .26, false).box('sack', x + 2.25, .6, z - .26, x + 2.265, .71, z + .26, false); solid(x - 2.25, 0, z - .88, x + 2.25, 1.0, z + .88); solid(x - .8, 1, z - .7, x + 1.2, 1.45, z + .7);
+  B.box('black', x - 2.285, .36, z - .5, x - 2.26, .52, z + .5, false).box('chrome', x - 2.28, .6, z - .3, x - 2.25, .68, z + .3, false).box('sack', x - 2.3, .42, z - .26, x - 2.28, .53, z + .26, false).box('sack', x + 2.25, .6, z - .26, x + 2.265, .71, z + .26, false); 
+  // 운전석에서 보이는 계기판과 운전대 (왼쪽 앞자리)
+  B.obox('black', -.72, .93, 0, .42, .16, 1.42, 0, 0, .12).obox('darkGlass', -.6, 1.02, .36, .03, .11, .34, 0, 0, .35).geo('black', new THREE.TorusGeometry(.17, .016, 8, 28), -.42, .99, .36, Math.PI / 2, 0).box('black', -.46, .975, .2, -.42, 1.0, .52, false).tube('black', [-.44, .98, .36], [-.66, .9, .36], .025);
+  const g = B.build(parent); g.rotation.order = 'YXZ'; g.userData.wheels = wheels.map(({ W, a, w }) => { const q = W.build(g); q.position.set(a, .32, w); q.rotation.order = 'YXZ'; return q; }); return g;
 }

@@ -100,6 +100,8 @@ export function solidR(cx, cz, w, d, ry, y0, y1) {
   const c = Math.cos(ry), n = Math.sin(ry), hw = w / 2, hd = d / 2, X = Math.abs(hw * c) + Math.abs(hd * n), Z = Math.abs(hw * n) + Math.abs(hd * c);
   const s = { x0: cx - X, x1: cx + X, z0: cz - Z, z1: cz + Z, y0, y1, on: true, r: { cx, cz, c, s: n, hw, hd } }; solids.push(s); return s;
 }
+// 움직이는 상자: 목록에 넣지 않고 자리만 다시 잡는다
+export function moveBox(s, cx, cz, w, d, ry, y0, y1) { const c = Math.cos(ry), n = Math.sin(ry), hw = w / 2, hd = d / 2, X = Math.abs(hw * c) + Math.abs(hd * n), Z = Math.abs(hw * n) + Math.abs(hd * c); return Object.assign(s, { x0: cx - X, x1: cx + X, z0: cz - Z, z1: cz + Z, y0, y1, r: { cx, cz, c, s: n, hw, hd } }); }
 export function toBox(s, x, z) { const r = s.r, a = x - r.cx, b = z - r.cz; return [a * r.c - b * r.s, a * r.s + b * r.c]; } // 세계 → 상자
 export function inBox(s, x, z, m) { if (x <= s.x0 - m || x >= s.x1 + m || z <= s.z0 - m || z >= s.z1 + m) return false; if (!s.r) return true; const [u, v] = toBox(s, x, z); return Math.abs(u) < s.r.hw + m && Math.abs(v) < s.r.hd + m; }
 
