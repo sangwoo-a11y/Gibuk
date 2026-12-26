@@ -9,7 +9,7 @@ const PI = Math.PI, BACK = 9.9; // 뒤란 담
 
 export function buildHome(B, doors) {
   yard(B); fences(B); gate(B); withCut({ z: [[-99, SOUTH]] }, () => { southBuildings(B, doors); props(B); }); withCut({ z: [[99, NORTH]] }, () => northSheds(B));
-  house(B); withCut({ y: [[2.55, UP]], x: [[-24.95, -23.5, 0, 1]], z: NZ }, () => roofTop(B)); KEEP.push([-30.6, 2, -8, -17.8, 12, 8.4]); westSide(B); pole(B);
+  house(B); withCut({ y: [[2.55, UP]], x: [[-24.95, -23.5, 0, 1]], z: NZ }, () => roofTop(B)); hut(B); KEEP.push([-30.6, 2, -8, -17.8, 12, 8.4]); westSide(B); pole(B);
 }
 
 function yard(B) {
@@ -194,7 +194,7 @@ function house(B) {
   const { cx, cz, r, a } = BAY; B.arc(g, cx, cz, 0, r, -a, a, 0, .58, 14).arc(g, cx, cz, r - .16, r, -a, a, .58, 1.0, 14).arc('white', cx, cz, r - .15, r + .02, -a, a, 1.0, 1.1, 14).arc('glass', cx, cz, r - .06, r - .05, -a, a, 1.1, 3.12, 14).arc('white', cx, cz, r - .13, r + .01, -a, a, 3.08, 3.22, 14).arc('white', cx, cz, r - .15, r, -a, a, 3.22, T, 14);
   for (const t of [-a + .02, -.33, .33, a - .02]) B.obox('white', cx + Math.cos(t) * (r - .06), 2.1, cz + Math.sin(t) * (r - .06), .12, 2.0, .09, -t);
   // 지붕 슬래브 + 처마(루버 천장)
-  B.box('roof', OW, T, ON, OD, H, PN).box('roof', OW, T, PN, OL, H, PS).box('roof', OK, T, PS, OB, H, OS).box('roof', OW, T, PS, OK, H, OU).arc('roof', cx, cz, 0, r + .3, -a, a, T + .02, H, 16);
+  B.box('roof', OW, T, ON, OD, H, PN).box('roof', OW, T, PN, OL, H, PS).box('roof', OK, T, PS, OB, H, OS).box('roof', OW, T, PS, OK, H, OU).arc('roof', cx, cz, 0, r + .3, -a, a, T + .02, H - .004, 16);
   B.arc('soffit', cx, cz, r - .1, r + .62, -a, a, T - .03, T + .01, 16, false);
   const ex = -20.15, sx = -19.9; B.box('soffit', OD, T - .03, -6.75, ex, T, PN, false).box('soffit', OB, T - .03, PS, sx, T, 8.0, false).box('soffit', OW - .05, T - .03, -6.75, OD, T, ON, false);
   const corn = (x0, z0, x1, z1) => B.box('white', x0, T, z0, x1, T + .2, z1).box('white', x0 - .03, T + .2, z0 - .03, x1 + .03, T + .36, z1 + .03);
@@ -215,8 +215,13 @@ function house(B) {
   // 옥상 난간
   const top = 4.2 + UP, par = (x0, z0, x1, z1, o = 'cream') => { B.box('green', x0, H, z0, x1, top, z1).box('green', x0 - .02, top, z0 - .02, x1 + .02, top + .04, z1 + .02, false); };
   par(OW, ON, OD - .12, ON + .12); par(OW, ON + .12, OW + .15, ST.ze); par(OW, ST.zl, OW + .15, OU); par(OW + .15, OU - .15, OK, OU); par(OK, OU - .15, OK + .15, OS); par(OK + .15, OS - .15, OB, OS); par(OD - .12, ON, OD, PN + .12);
-  B.arc('brick', cx, cz, r + .3, r + .42, -a, a, T + .36, top, 18).arc('green', cx, cz, r + .24, r + .3, -a, a, H, top, 18).arc('capWhite', cx, cz, r + .2, r + .47, -a, a, top, top + .05, 18, false);
-  const e = sx - .18; B.box('brick', OD, H, PN, OL + .1, top, PN + .12).box('brick', OB, T + .36, PS - .02, e, top, PS + .1).box('brick', e - .12, T + .36, PS + .1, e, top, OS - .15).box('brick', OB, T + .36, OS - .15, e, top, OS).box('green', OB, H, PS + .1, e - .12, H + .02, OS - .15).box('green', e - .17, H + .02, PS + .1, e - .12, top, OS - .15, false).box('capWhite', e - .16, top, PS - .06, e + .04, top + .05, OS + .04, false);
+  // 동쪽 난간: 바깥은 벽돌, 안쪽과 갓은 초록. 현관 지붕 옆 → 둥근 온실 위 → 큰방 위로 끊김 없이 이어진다
+  B.arc('brick', cx, cz, r + .3, r + .42, -a, a, T + .36, top, 18).arc('green', cx, cz, r + .22, r + .3, -a, a, H, top, 18).arc('green', cx, cz, r + .2, r + .44, -a, a, top, top + .04, 18, false).arc('roof', cx, cz, 0, r + .24, -a, a, H - .02, H + .012, 18, false);
+  const e = sx - .18, q = -19.74, cap = (x0, z0, x1, z1) => B.box('green', x0 - .02, top, z0 - .02, x1 + .02, top + .04, z1 + .02, false);
+  B.box('brick', OD, H, PN, q, top, PN + .12).box('brick', q - .3, T + .37, PN - .21, q, top, PN).box('green', OD - .12, H, PN + .12, q - .06, top, PN + .2); cap(OD - .12, PN, q, PN + .2); cap(q - .3, PN - .21, q, PN);
+  B.box('brick', e - .1, T + .37, PS + .02, q, top, PS + .24).box('green', e - .18, H, PS - .06, q - .06, top, PS + .02); cap(e - .18, PS - .06, q, PS + .24);
+  B.box('brick', e - .12, T + .37, PS + .24, e, top, OS).box('green', e - .2, H, PS + .02, e - .12, top, OS - .15); cap(e - .2, PS + .24, e, OS);
+  B.box('brick', OB, T + .37, OS - .12, e - .12, top, OS).box('green', OB - .1, H, OS - .2, e - .12, top, OS - .12); cap(OB - .1, OS - .2, e, OS); B.box('roof', OB - .1, H - .02, PS - .1, e - .12, H + .02, OS - .15, false);
   // 남쪽 처마 띠 (초록)
   B.box('green', OK - .1, T, OS, OB, H + .02, OS + .35).box('cream', OK - .1, T - .06, OS, OB, T, OS + .3, false);
   // 실외기, 수도계량기 등
@@ -224,10 +229,17 @@ function house(B) {
 }
 function bal(B, x, y, z) { B.lathe('granite', [[.075, 0], [.075, .07], [.045, .1], [.075, .2], [.045, .3], [.075, .33], [.075, .4]], x, y, z, 1, 10); }
 
+// 옥상 조립식 창고: 북서쪽 구석, 남쪽 문. 계단에서 올라오면 남쪽이 트여 있다
+function hut(B) {
+  const H = HT, x0 = -28.45, x1 = -26.35, z0 = -5.15, z1 = -2.75, h = 2.05, k = .12; // 지붕은 남쪽이 높다
+  const g = [[z0, H], [z0, H + h], [z1, H + h + k], [z1, H]]; B.extrudeX('ivory', x0, x1, g); solid(x0, H, z0, x1, H + h + k, z1);
+  B.extrudeX('white', x0 - .12, x1 + .14, [[z0 - .12, H + h - .01], [z0 - .12, H + h + .09], [z1 + .4, H + h + k + .11], [z1 + .4, H + h + k + .01]]).box('greenDk', x0 - .02, H, z0 - .02, x1 + .02, H + .08, z1 + .02, false);
+  B.box('steel', x0 + .32, H + .1, z1, x0 + 1.24, H + 1.95, z1 + .02, false).box('white', x0 + .37, H + .14, z1, x0 + 1.19, H + 1.9, z1 + .035, false).ball('chrome', x0 + 1.1, H + 1, z1 + .07, .035);
+  for (let z = z0 + .1; z < z1; z += .2) B.box('white', x1, H + .1, z, x1 + .012, H + h, z + .025, false);
+  B.pic('hutwin', x1 + .03, H + 1.3, (z0 + z1) / 2 + .1, .72, .48, 'e').box('white', x1, H + .1, z1 - .95, x1 + .022, H + .4, z1 - .35, false);
+}
 function roofTop(B) {
-  const H = 3.35; // 옥상 조립식 창고
-  B.box('ivory', -28.2, H, -3.2, -25.2, H + 2.3, .2).box('white', -28.4, H + 2.3, -3.23, -25, H + 2.42, .7).box('white', -27.5, H + .12, .2, -26.55, H + 2, .23, false).box('steel', -27.56, H + .08, .19, -26.5, H + 2.06, .215, false).ball('chrome', -26.65, H + 1, .27, .04).box('greenDk', -28.22, H, -3.22, -25.18, H + .1, .22, false);
-  for (let i = 0; i < 16; i++) B.box('white', -25.2, H + .1, -3.1 + i * .21, -25.185, H + 2.3, -3.07 + i * .21, false); B.pic('hutwin', -25.17, H + 1.35, -1.2, .85, .56, 'e').box('white', -25.18, H + .1, -.6, -25.16, H + .42, .1, false).pic('hutwin', -26.6, H + 1.35, -3.23, .85, .56, 'n');
+  const H = 3.35;
   // 위성안테나
   B.tube('green', [-20.1, H, 1.2], [-20.1, H + 1.25, 1.2], .025, .025, 8).geo('white', new THREE.SphereGeometry(.62, 20, 8, 0, 6.29, 0, .62), -20.45, H + .75, 1.45, .7, 2.0).tube('white', [-20.1, H + 1, 1.2], [-19.75, H + .95, 1.65], .012);
   B.box('sack', -23.5, H, 4.4, -22.4, H + .004, 5, false).box('sack', -23, H, 4.9, -22.7, H + .005, 5.8, false);

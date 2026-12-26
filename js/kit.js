@@ -78,6 +78,8 @@ export function mat(k) {
   if (bump) { m.bumpMap = tex(bump, true); m.bumpScale = 1.4; }
   return m;
 }
+// 상자를 재질 순위와 차례에 따라 0~3.5mm 부풀려 같은 자리의 두 면을 실제로 떼어 놓는다
+let turn = 0; const grow = k => rank(k) * .0006 + (turn = (turn + 1) % 7) * .00008;
 const uvs = k => { const d = DEF[k]; return d ? [d[1], d[2]] : [1, 1]; };
 
 // 공간 끼워 넣기: [[자리, 간격]] 간격>0이면 자리 너머를 +쪽으로, <0이면 자리 앞을 -쪽으로 민다. 걸친 것은 늘어나고 나머지는 모양 그대로 옮겨진다
@@ -117,10 +119,11 @@ export class Builder {
   // 축 정렬 상자 (기본: 충돌 있음)
   box(k, x0, y0, z0, x1, y1, z1, col = true) {
     if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0]; if (z0 > z1) [z0, z1] = [z1, z0];
+    if (col) solid(x0, y0, z0, x1, y1, z1);
+    const e = grow(k); x0 -= e; y0 -= e; z0 -= e; x1 += e; y1 += e; z1 += e;
     this.quad(k, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]).quad(k, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0])
       .quad(k, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]).quad(k, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0])
-      .quad(k, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad(k, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
-    if (col) solid(x0, y0, z0, x1, y1, z1); return this;
+      .quad(k, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad(k, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); return this;
   }
   geo(k, g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sc = null, raw = false) {
     if (!raw) { x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); }
@@ -152,7 +155,7 @@ export class Builder {
   ring(k, x, y, z, R, r, ry = 0, rx = 0, seg = 24) { return this.geo(k, new THREE.TorusGeometry(R, r, 6, seg), x, y, z, ry, rx); }
   lathe(k, prof, x, y, z, s = 1, seg = 20) { return this.geo(k, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg), x, y, z, 0, 0, 0, [s, s, s]); }
   // 사진 재질 한 장: dir = n/s/e/w (바라보는 방향)
-  pic(name, cx, cy, cz, w, h, dir) { return this.geo('@' + name, new THREE.PlaneGeometry(w, h), cx, cy, cz, { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[dir]); }
+  pic(name, cx, cy, cz, w, h, dir) { const o = .0035; cx += dir === 'e' ? o : dir === 'w' ? -o : 0; cz += dir === 's' ? o : dir === 'n' ? -o : 0; return this.geo('@' + name, new THREE.PlaneGeometry(w, h), cx, cy, cz, { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[dir]); }
   // (z,y) 다각형을 x방향으로 밀어낸 덩어리
   extrudeX(k, x0, x1, pts) {
     x0 = cutAt('x', x0); x1 = cutAt('x', x1); pts = pts.map(q => [cutAt('z', q[0]), cutAt('y', q[1])]);
@@ -162,15 +165,19 @@ export class Builder {
     g.computeVertexNormals(); return this.geo(k, g, 0, 0, 0, 0, 0, 0, null, true);
   }
   // 구멍 뚫린 벽. axis 'x' = x방향으로 긴 벽(z가 고정). holes: [a,b,y0,y1]
-  wall(k, axis, c0, c1, a0, a1, y0, y1, holes = []) {
-    const put = (a, b, p, q) => { if (b - a > .001 && q - p > .001) axis === 'x' ? this.box(k, a, p, c0, b, q, c1) : this.box(k, c0, p, a, c1, q, b); };
-    let c = a0; for (const h of [...holes].sort((p, q) => p[0] - q[0])) { put(c, h[0], y0, y1); put(h[0], h[1], y0, h[2]); put(h[0], h[1], h[3], y1); c = h[1]; } put(c, a1, y0, y1); return this;
+  wall(k, axis, c0, c1, a0, a1, y0, y1, holes = []) { // 조각이 맞닿는 곳의 숨은 옆면은 그리지 않는다 (이음매로 새어 보인다)
+    const e = grow(k), A = c0 - e, D = c1 + e, x = axis === 'x', P = (a, y, c) => x ? [a, y, c] : [c, y, a], q = (a, b, c, d) => x ? this.quad(k, a, b, c, d) : this.quad(k, d, c, b, a);
+    const put = (a, b, p, t, l) => { if (b - a < .001 || t - p < .001) return; if (x) solid(a, p, c0, b, t, c1); else solid(c0, p, a, c1, t, b); const o = l ? .002 : 0; a -= o; b += o;
+      q(P(a, p, D), P(b, p, D), P(b, t, D), P(a, t, D)); q(P(b, p, A), P(a, p, A), P(a, t, A), P(b, t, A)); q(P(a, p, A), P(b, p, A), P(b, p, D), P(a, p, D)); q(P(a, t, D), P(b, t, D), P(b, t, A), P(a, t, A)); };
+    const end = (a, s, p, t) => { if (t - p > .001) s > 0 ? q(P(a, p, D), P(a, p, A), P(a, t, A), P(a, t, D)) : q(P(a, p, A), P(a, p, D), P(a, t, D), P(a, t, A)); };
+    let c = a0 - e; end(c, -1, y0, y1); end(a1 + e, 1, y0, y1);
+    for (const h of [...holes].sort((p, q) => p[0] - q[0])) { const [a, b, p, t] = h; put(c, a, y0, y1); put(a, b, y0, p, 1); put(a, b, t, y1, 1); for (const [u, s] of [[a, 1], [b, -1]]) end(u, s, Math.max(y0, p), Math.min(y1, t)); c = b; } put(c, a1 + e, y0, y1); return this;
   }
   // 미닫이창: axis 'x'/'z'
   win(axis, c, a0, a1, y0, y1, n = 2, frame = 'white', glass = 'glass', d = .08) {
     const bx = (k, a, b, p, q, t, col) => axis === 'x' ? this.box(k, a, p, c - t, b, q, c + t, col) : this.box(k, c - t, p, a, c + t, q, b, col), f = .055;
-    bx(frame, a0, a1, y0, y0 + f, d, false); bx(frame, a0, a1, y1 - f, y1, d, false); bx(frame, a0, a0 + f, y0, y1, d, false); bx(frame, a1 - f, a1, y0, y1, d, false);
-    for (let i = 1; i < n; i++) { const m = a0 + (a1 - a0) * i / n; bx(frame, m - f * .7, m + f * .7, y0, y1, d * .7, false); }
+    bx(frame, a0, a1, y0, y0 + f, d, false); bx(frame, a0, a1, y1 - f, y1, d, false); for (const [p, q] of [[a0, a0 + f], [a1 - f, a1]]) bx(frame, p, q, y0 + .01, y1 - .01, d * .96, false);
+    for (let i = 1; i < n; i++) { const m = a0 + (a1 - a0) * i / n; bx(frame, m - f * .7, m + f * .7, y0 + .01, y1 - .01, d * .7, false); }
     bx(glass, a0 + f, a1 - f, y0 + f, y1 - f, .008, true); return this;
   }
   // 원호 벽

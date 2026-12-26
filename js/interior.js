@@ -15,9 +15,9 @@ export function buildInterior(B, doors) {
 
 // 천장 몰딩
 function trim(B, x0, x1, z0, z1, k = 'stone') { const y = C - .09; for (const [a, b, c, d] of [[x0, z0, x1, z0 + .04], [x0, z1 - .04, x1, z1], [x0, z0 + .04, x0 + .04, z1 - .04], [x1 - .04, z0 + .04, x1, z1 - .04]]) B.box(k, a, y, b, c, C, d, false); }
-function frame(B, axis, c, a, b, h) { const y = F, q = (p, r, s, t) => axis === 'x' ? B.box('wood', p, r, c - .1, s, t, c + .1, false) : B.box('wood', c - .1, r, p, c + .1, t, s, false); q(a - .08, y, a, y + h + .08); q(b, y, b + .08, y + h + .08); q(a, y + h, b, y + h + .08); }
+function frame(B, axis, c, a, b, h) { const y = F, q = (p, r, s, t, d) => axis === 'x' ? B.box('wood', p, r, c - d, s, t, c + d, false) : B.box('wood', c - d, r, p, c + d, t, s, false); q(a - .08, y, a, y + h + .02, .096); q(b, y, b + .08, y + h + .02, .096); q(a - .082, y + h, b + .082, y + h + .08, .1); } // 윗틀이 옆틀을 덮는다
 // 나무 창틀 + 창. s: 방 안쪽이 있는 방향(+1/-1)
-function win(B, axis, c, s, a, b, y0, y1, n = 2) { const c0 = Math.min(c + s * .02, c - s * .15), c1 = Math.max(c + s * .02, c - s * .15), q = (p, r, t, u) => axis === 'z' ? B.box('wood', c0, r, p, c1, u, t, false) : B.box('wood', p, r, c0, t, u, c1, false); q(a - .08, y0 - .08, b + .08, y0); q(a - .08, y1, b + .08, y1 + .08); q(a - .08, y0, a, y1); q(b, y0, b + .08, y1); for (let i = 1; i < n; i++) { const m = a + (b - a) * i / n; q(m - .03, y0, m + .03, y1); } }
+function win(B, axis, c, s, a, b, y0, y1, n = 2) { const c0 = Math.min(c + s * .02, c - s * .15), c1 = Math.max(c + s * .02, c - s * .15), q = (p, r, t, u, o = .004) => axis === 'z' ? B.box('wood', c0 + o, r, p, c1 - o, u, t, false) : B.box('wood', p, r, c0 + o, t, u, c1 - o, false); q(a - .082, y0 - .08, b + .082, y0, 0); q(a - .082, y1, b + .082, y1 + .08, 0); q(a - .08, y0 - .02, a, y1 + .02); q(b, y0 - .02, b + .08, y1 + .02); for (let i = 1; i < n; i++) { const m = a + (b - a) * i / n; q(m - .03, y0 - .02, m + .03, y1 + .02, .008); } }
 
 function shell(B) {
   const y = F, D = F + 2.05, w = 'wallpaper', p = 'paper';
