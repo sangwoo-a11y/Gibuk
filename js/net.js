@@ -2,6 +2,7 @@
 // 모임 목록(lobby.js)에서 고른 모임에 들어간다. 받은 값은 모두 검사하고 쓴다
 import { THREE } from './kit.js';
 import { play } from './sound.js';
+import { loosen } from './loose.js';
 import * as TH from './things.js';
 import { receive } from './party.js';
 import * as LK from './look.js';
@@ -75,7 +76,7 @@ function got(d) {
   if (d.t === 'h') { const nw = !q; if (nw) { if (peers.size >= MAX - 1) return; q = appear(d.f, clean(d.n), num(d.j) ? d.j : 0, d.k); toast(q.name + ' 들어왔어요'); } q.seen = performance.now(); if (d.w) { hello(0); if (![...peers.values()].some(p => p !== q && p.j < joined)) send({ t: 's', to: d.f, d: full() }); } /* 인사가 먼저 닿아야 방 상태를 받아 준다 */ if (nw) status(okMsg()); return; }
   if (!q) { if (performance.now() - (got.ask || 0) > 3000) { got.ask = performance.now(); hello(0); send({ t: 'who' }); } return; } q.seen = performance.now();
   if (d.t === 'who') hello(0);
-  else if (d.t === 'p' && near(d.p) && d.p.length === 8) { const [x, y, z, yaw, mode, v, st, cy] = d.p, first = !q.T; q.T = { x, y, z, yaw, v, st, cy }; q.mode = mode === 1 || mode === 2 ? mode : 0; if (first || Math.hypot(x - q.x, z - q.z) > 18) Object.assign(q, { x, y, z, yaw }); q.g.visible = true; if (q.mode === 2 && X.P.car && d.f < me) X.eject(); if (q.mode === 1 && X.P.bike && d.f < me) X.eject(); }
+  else if (d.t === 'p' && near(d.p) && d.p.length === 8) { const [x, y, z, yaw, mode, v, st, cy] = d.p, first = !q.T; q.T = { x, y, z, yaw, v, st, cy }; q.mode = [1, 2, 3, 4].includes(mode) ? mode : 0; if (first || Math.hypot(x - q.x, z - q.z) > 18) Object.assign(q, { x, y, z, yaw }); q.g.visible = true; if (q.mode === 2 && X.P.car && d.f < me) X.eject(); if (q.mode === 1 && X.P.bike && d.f < me) X.eject(); }
   else if (d.t === 'v') { if (near(d.c) && d.c.length === 4 && !X.P.car) X.setCar(...d.c); if (near(d.b) && d.b.length === 3 && !X.P.bike) X.setBike(...d.b); }
   else if (d.t === 'set') setState(d.a, d.b, false);
   else if (d.t === 'hit') { const t = TH.byId[d.a]; if (t?.hit) t.hit(); }
@@ -83,28 +84,29 @@ function got(d) {
   else if (d.t === 'note' && Number.isInteger(d.a) && d.a >= 48 && d.a <= 90) play('note', TH.PIANO, d.a);
   else if (d.t === 'say') { const m = words(d.a), now = performance.now(); q.talk = (q.talk || []).filter(t => now - t < 6000); if (!m || q.talk.length > 5) return; q.talk.push(now); line(q.name, m, q.color); bubble(q, m); play('pop', { x: q.x, y: q.y + 1.6, z: q.z }); }
   else if (d.t === 'yut') receive(d.a);
+  else if (d.t === 'time') X.setHour(d.a, true);
   else if (d.t === 'horn') play('horn', { x: q.x, y: q.y + 1, z: q.z });
   else if (d.t === 'take') { const it = item(d.a); if (it) { if (it.by === 'me') { if (d.f > me) return; TH.hold.it = null; it.by = null; } for (const o of TH.items) if (o.by === d.f && o !== it) o.by = null; it.by = null; TH.take(it, d.f, false); } }
   else if (d.t === 'drop' && near(d.b) && d.b.length === 6) { const it = item(d.a), [x, y, z, a, b, c] = d.b; if (it && it.by !== 'me') TH.drop(it, { x, y, z }, { x: clamp(a, -40, 40), y: clamp(b, -40, 40), z: clamp(c, -40, 40) }, false); }
   else if (d.t === 'rest' && near(d.b) && d.b.length === 3) { const it = item(d.a); if (it && !it.by) TH.place(it, ...d.b); }
-  else if (d.t === 's' && d.to === me && !synced && d.d) { synced = true; const S = d.d; for (const t of TH.things) if (!t.item && !t.hit && (!t.open || t.sync)) setState(t.id, S.s?.[t.id] ?? (t.id.startsWith('light:') ? -1 : 0), true); for (const k in TH.extra) TH.extra[k].set(S[k]); if (Array.isArray(S.i)) for (const e of S.i.slice(0, 60)) { const it = item(e?.[0]); if (it && !it.by && near(e.slice(1)) && e.length === 4) TH.place(it, e[1], e[2], e[3]); } if (Array.isArray(S.d)) X.doors.forEach((o, i) => { if (num(S.d[i]) && S.d[i] >= 0 && S.d[i] <= 1) o.t = S.d[i]; }); if (Array.isArray(S.h)) for (const e of S.h) { const it = item(e?.[0]); if (it && peers.has(e[1])) TH.take(it, e[1], false); } if (near(S.c) && S.c.length === 4 && !X.P.car) X.setCar(...S.c); if (near(S.b) && S.b.length === 3 && !X.P.bike) X.setBike(...S.b); }
+  else if (d.t === 's' && d.to === me && !synced && d.d) { synced = true; const S = d.d; X.setHour(S.hr); for (const t of TH.things) if (!t.item && !t.hit && (!t.open || t.sync)) setState(t.id, S.s?.[t.id] ?? (t.id.startsWith('light:') ? -1 : 0), true); for (const k in TH.extra) TH.extra[k].set(S[k]); if (Array.isArray(S.i)) { const L = new Set(S.i.map(e => e?.[0])); for (const it of TH.items) if (!it.by && !L.has(it.id)) TH.place(it, it.home[0], it.home[1] - it.K.r, it.home[2]); } if (Array.isArray(S.i)) for (const e of S.i.slice(0, 400)) { const it = item(e?.[0]); if (it && !it.by && near(e.slice(1)) && e.length === 4) TH.place(it, e[1], e[2], e[3]); } if (Array.isArray(S.d)) X.doors.forEach((o, i) => { if (num(S.d[i]) && S.d[i] >= 0 && S.d[i] <= 1) o.t = S.d[i]; }); if (Array.isArray(S.h)) for (const e of S.h) { const it = item(e?.[0]); if (it && peers.has(e[1])) TH.take(it, e[1], false); } if (near(S.c) && S.c.length === 4 && !X.P.car) X.setCar(...S.c); if (near(S.b) && S.b.length === 3 && !X.P.bike) X.setBike(...S.b); }
 }
-const item = id => TH.items.find(i => i.id === id);
+const item = id => TH.items.find(i => i.id === id) || (typeof id === 'string' && /^L\d{1,6}$/.test(id) ? loosen(id) : null);
 function setState(id, v, quiet) { const t = TH.byId[id]; if (!t || t.hit || t.open && !t.sync || !Number.isInteger(v) || v < (id.startsWith('light:') ? -1 : 0) || v >= (t.n || 2)) return; if (t.s !== v) TH.apply(id, v, quiet); }
-const full = () => ({ ...TH.snapshot(), ...Object.fromEntries(Object.entries(TH.extra).map(([k, e]) => [k, e.get()])), d: X.doors.map(o => r3(o.t)), h: TH.items.filter(i => i.by).map(i => [i.id, i.by === 'me' ? me : i.by]), c: [X.car.x, X.car.y, X.car.z, X.car.yaw].map(r3), b: (b => [b.x, b.z, b.yaw].map(r3))(X.bike()) });
+const full = () => ({ hr: X.clock(), ...TH.snapshot(), ...Object.fromEntries(Object.entries(TH.extra).map(([k, e]) => [k, e.get()])), d: X.doors.map(o => r3(o.t)), h: TH.items.filter(i => i.by).map(i => [i.id, i.by === 'me' ? me : i.by]), c: [X.car.x, X.car.y, X.car.z, X.car.yaw].map(r3), b: (b => [b.x, b.z, b.yaw].map(r3))(X.bike()) });
 
 // ── 보내기: 무료 한도(1초 100건)를 넘지 않게 사람이 많을수록 뜸하게 ──
 function pump() {
   LB.want(on ? host() : !$('netbox').hidden); if (!on) return; const now = performance.now(); if (now - beat > 25000) { beat = now; if (ws?.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) })); }
   for (const [id, q] of peers) if (now - q.seen > 14000) gone(id); if (!ready || !peers.size) return;
-  const n = peers.size + 1, gap = 1000 / Math.max(1.2, Math.min(6, 60 / (n * n))); if (now - last < gap) return; const P = X.P, C = X.car, p = [P.x, P.y, P.z, P.yaw, P.car ? 2 : P.bike ? 1 : 0, P.car ? C.v : P.sp || 0, P.car ? C.st : 0, C.yaw].map(r3), s = p.slice(0, P.car ? 8 : 5).join(); if (s === lastS && now - last < 4000) return; last = now; lastS = s; send({ t: 'p', p });
+  const n = peers.size + 1, gap = 1000 / Math.max(1.2, Math.min(6, 60 / (n * n))); if (now - last < gap) return; const P = X.P, C = X.car, p = [P.x, P.y, P.z, P.sit ? P.sit.yaw : P.yaw, P.car ? 2 : P.bike ? 1 : P.sit ? P.sit.floor ? 4 : 3 : 0, P.car ? C.v : P.sp || 0, P.car ? C.st : 0, C.yaw].map(r3), s = p.slice(0, P.car ? 8 : 5).join(); if (s === lastS && now - last < 4000) return; last = now; lastS = s; send({ t: 'p', p });
 }
 export function stepNet(dt) { // 화면마다: 남의 자리를 부드럽게 따라간다
   const k = 1 - Math.exp(-dt * 7), arc = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
   for (const q of peers.values()) {
     const T = q.T; if (!T) continue; const ox = q.x, oz = q.z; q.x += (T.x - q.x) * k; q.y += (T.y - q.y) * k; q.z += (T.z - q.z) * k; q.yaw = arc(q.yaw, q.mode === 2 ? T.cy : T.yaw); const sp = dt ? Math.hypot(q.x - ox, q.z - oz) / dt : 0; q.sp += (sp - q.sp) * Math.min(1, dt * 6); q.walk += q.sp * dt * 3; const m = q.mode;
-    q.b.visible = m !== 2; q.b.position.set(q.x, q.y + (m === 1 ? .12 : 0), q.z); q.b.rotation.y = q.yaw; const s = Math.min(1, q.sp / 3) * .65, held = TH.items.find(i => i.by === q.id); q.limb.forEach((l, i) => { const a = i >> 1, arm = i & 1; l.rotation.x = arm ? held ? 1.05 : m === 1 ? 1.15 : -Math.sin(q.walk + a * Math.PI) * s * .8 : m === 1 ? .75 + Math.sin(q.walk * .8 + a * Math.PI) * .35 : Math.sin(q.walk + a * Math.PI) * s; });
-    const d = Math.hypot(q.x - X.cam.position.x, q.y - X.cam.position.y, q.z - X.cam.position.z), e = clamp(d / 7, .7, 5); q.s.position.set(q.x, q.y + (m === 2 ? 1.75 : m === 1 ? 2.05 : 1.9) + e * .1, q.z); q.s.scale.set(1.1 * e, .275 * e, 1); q.s.visible = d < 260;
+    q.b.visible = m !== 2; q.b.position.set(q.x, q.y + (m === 1 ? .12 : m > 2 ? -.7 : 0), q.z); q.b.rotation.y = q.yaw; const s = Math.min(1, q.sp / 3) * .65, held = TH.items.find(i => i.by === q.id); if (!LK.pose(q.b, m > 2 ? m : 0, held)) q.limb.forEach((l, i) => { const a = i >> 1, arm = i & 1; l.rotation.x = arm ? held ? 1.05 : m === 1 ? 1.15 : -Math.sin(q.walk + a * Math.PI) * s * .8 : m === 1 ? .75 + Math.sin(q.walk * .8 + a * Math.PI) * .35 : Math.sin(q.walk + a * Math.PI) * s; });
+    const d = Math.hypot(q.x - X.cam.position.x, q.y - X.cam.position.y, q.z - X.cam.position.z), e = clamp(d / 7, .7, 5); q.s.position.set(q.x, q.y + (m === 2 ? 1.75 : m === 1 ? 2.05 : m > 2 ? 1.2 : 1.9) + e * .1, q.z); q.s.scale.set(1.1 * e, .275 * e, 1); q.s.visible = d < 260;
     if (q.bub) { if (performance.now() > q.bubT) hush(q); else { const w = 1.7 * Math.min(e, 2.4); q.bub.position.copy(q.s.position); q.bub.position.y += .15 * e; q.bub.scale.set(w, w / 2, 1); q.bub.visible = d < 60; } }
     if (held) TH.hand(held, q.x, q.y, q.z, q.yaw); if (m === 2) X.setCar(q.x, q.y, q.z, q.yaw, T.st, T.v); if (m === 1) X.setBike(q.x, q.z, q.yaw + Math.PI / 2, q.y);
   }

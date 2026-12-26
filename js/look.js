@@ -50,9 +50,15 @@ export function body() { // children 0~3: 다리, 팔, 다리, 팔
   add(G('knot', () => new THREE.SphereGeometry(.045, 12, 10)), 'hair', 0, 1.7, .15, style[3]); add(G('tail', () => new THREE.CapsuleGeometry(.036, .2, 4, 10)), 'hair', 0, 1.57, .185, style[3]).rotation.x = -.16;
   const glasses = grp(), hat = grp(); for (const s of [-1, 1]) { add(G('ring', () => new THREE.TorusGeometry(.029, .0038, 6, 18)), 'eye', s * .04, 1.647, -.116, glasses); const t = add(G('temple', () => new THREE.CylinderGeometry(.003, .003, .11, 5).rotateX(Math.PI / 2)), 'eye', s * .089, 1.65, -.06, glasses); t.rotation.y = s * .38; } add(G('bridge', () => new THREE.CylinderGeometry(.003, .003, .024, 5).rotateZ(Math.PI / 2)), 'eye', 0, 1.652, -.117, glasses);
   add(G('hat', () => new THREE.SphereGeometry(.142, 22, 12, 0, 6.29, 0, 1.6)), 'coat', 0, 1.69, .01, hat).scale.set(1, .92, 1.02); add(G('brim', () => new THREE.CylinderGeometry(.1, .1, .012, 22)), 'coat', 0, 1.692, -.13, hat).scale.set(1.05, 1, .95);
-  g.scale.setScalar(.95); g.userData = { m, head, skinF, nose, cv, map, style, glasses, hat }; return g;
+  const chair = grp(), floor = grp(); for (const s of [-1, 1]) { add(G('shin', () => new THREE.CapsuleGeometry(.06, .3, 4, 12)), 'pants', s * .1, .6, -.4, chair); add(G('shoe'), 'shoe', s * .1, .43, -.45, chair); const e = add(G('fold', () => new THREE.CapsuleGeometry(.062, .3, 4, 12).rotateZ(Math.PI / 2)), 'pants', s * .1, .715 - (s > 0 ? 0 : .02), -.3 - (s > 0 ? .07 : 0), floor); e.rotation.y = s * .42; } chair.visible = floor.visible = false;
+  g.scale.setScalar(.95); g.userData = { chair, floor, pose: 0, m, head, skinF, nose, cv, map, style, glasses, hat }; return g;
 }
 export function dress(g, L) { const { m, style, glasses, hat, head, skinF, nose, cv, map } = g.userData; head.geometry = headG(L[7]); skinF.geometry = faceG(L[7]); face(cv.getContext('2d'), L); map.needsUpdate = true; nose.scale.set(...[[.75, .9, .7], [.95, 1.25, .95], [1.45, 1.35, 1.15], [.9, 1.9, 1.05]][L[11]]); m.hair.color.set(COLORS.hair[L[1]]); m.skin.color.set(COLORS.skin[L[2]]); m.coat.color.set(COLORS.coat[L[3]]); m.pants.color.set(COLORS.pants[L[4]]); style.forEach((s, i) => { s.visible = i === L[0]; }); glasses.visible = !!L[5]; hat.visible = !!L[6]; return g; }
+// 자세: 0 서 있기, 3 상자에 걸터앉기, 4 방석에 양반다리. 앉으면 허벅지만 남기고 종아리를 따로 보인다
+export function pose(g, m, held) {
+  const u = g.userData, C = g.children, seat = m === 3 || m === 4; if (u.pose !== m) { u.pose = m; u.chair.visible = m === 3; u.floor.visible = m === 4; [0, 2].forEach((i, n) => { const l = C[i], s = n ? 1 : -1; l.scale.set(1, seat ? .5 : 1, 1); l.rotation.z = m === 4 ? s * .95 : 0; l.rotation.y = 0; l.children[1].visible = !seat; if (!seat) l.rotation.x = 0; }); }
+  if (seat) { C[0].rotation.x = C[2].rotation.x = 1.5; C[1].rotation.x = C[3].rotation.x = held ? 1.05 : m === 4 ? .75 : .6; } return seat;
+}
 export const undress = g => { g.userData.map.dispose(); for (const k in g.userData.m) g.userData.m[k].dispose(); };
 export function picker(box, onPick, onTab) { // 시작 화면의 고르기 판
   const TAB = { '눈코입': [['눈', 8, 'eye', [106, 192, 116, 92]], ['눈 색', 9], ['눈썹', 10, 'brow', [106, 136, 112, 76]], ['코', 11, 'nose', [214, 290, 84, 58]], ['입', 12, 'mouth', [198, 350, 116, 92]]], '얼굴': [['얼굴형', 7], ['피부', 2], ['특징', 13], ['수염', 14]], '머리': [['모양', 0], ['머리 색', 1], ['소품']], '옷': [['윗옷', 3], ['바지', 4]] };

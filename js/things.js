@@ -130,22 +130,24 @@ function buildItems() {
   put('seat', -21.5, y + .045, .12, .4); put('seat2', -21.95, y + .065, .06, .1);
   for (const [x, yy] of [[-27.41, .6], [-27.09, .6], [-27.25, .835]]) put('pumpkin', x, y + yy, N + .24, x);
 }
-export function take(it, who = 'me', tell = true) { if (it.by) return; it.by = who; it.awake = it.mine = false; if (who === 'me') { hold.it = it; play('take'); } if (tell) onChange('take', it.id); X.dirty(); }
+export function take(it, who = 'me', tell = true) { if (!it || it.by) return; it.by = who; it.awake = it.mine = false; it.dy = it.g.rotation.y - X.P.yaw; if (who === 'me') { hold.it = it; play('take'); } if (tell) onChange('take', it.id); X.dirty(); }
 export function drop(it, p, v, tell = true) { it.by = null; if (hold.it === it) hold.it = null; Object.assign(it.p, p); Object.assign(it.v, v); it.awake = true; it.mine = tell; it.n = 0; it.g.rotation.set(0, it.g.rotation.y, 0); if (tell) onChange('drop', it.id, [p.x, p.y, p.z, v.x, v.y, v.z].map(q => +q.toFixed(3))); }
 const eye = new THREE.Vector3(), dir = new THREE.Vector3();
-function aim() { const { P, cam } = X; eye.set(P.x, P.third ? P.y + 1.5 : cam.position.y, P.z); const c = Math.cos(P.pitch); dir.set(-Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c); }
+function aim(ray) { const { P, cam } = X; if (ray) { eye.copy(ray.o); dir.copy(ray.d); return; } eye.set(P.x, P.third ? P.y + (P.sit ? .8 : 1.5) : cam.position.y, P.z); const c = Math.cos(P.pitch); dir.set(-Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c); }
 const inside = (x, yy, z, m = .02) => { if (yy < WD.H(x, z)) return true; for (const s of X.near(x, z, m)) if (yy > s.y0 && yy < s.y1 && inBox(s, x, z, m)) return true; return false; };
-export function put() { // 바라보는 곳 바로 앞까지 옮겨 놓는다
-  const it = hold.it; if (!it) return; aim(); const far = X.P.third ? .8 : 1.7; let d = .15; for (; d < far; d += .04) if (inside(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d)) break; d = Math.max(.1, d - .05 - Math.max(it.K.r, it.K.w || 0) * (dir.y < -.5 ? .4 : 1)); drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r * .6, z: eye.z + dir.z * d }, { x: 0, y: 0, z: 0 }); play('take');
+export const reach = (x, yy, z) => Math.hypot(x - X.P.x, yy - X.P.y - 1.1, z - X.P.z) - (X.P.sit ? 1 : 0); // 몸에서 얼마나 먼가
+export function put(ray) { // 바라보거나 누른 곳 바로 앞까지 옮겨 놓는다
+  const it = hold.it; if (!it) return; aim(ray); const w = Math.max(it.K.r, it.K.w || 0), far = X.P.third && !ray ? .8 : 1.7; let d = .15; if (ray) while (d < 6 && reach(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d) > 1.9) d += .05; if (d >= 6) d = X.P.third ? 3 : .8; const d0 = d;
+  for (; d < 7; d += .04) { const x = eye.x + dir.x * d, yy = eye.y + dir.y * d, z = eye.z + dir.z * d; if (inside(x, yy, z) || (ray ? reach(x, yy, z) > 1.95 : d > far)) break; } d = Math.max(Math.min(d0, d), d - .05 - w * (dir.y < -.5 ? .4 : 1)); drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r * .6, z: eye.z + dir.z * d }, { x: 0, y: 0, z: 0 }); play('take');
 }
-export function toss() { const it = hold.it; if (!it) return; aim(); const k = it.kind === 'apple' ? 11 : it.kind === 'pumpkin' ? 5.5 : 7.5, P = X.P; let d = .45; while (d > 0 && inside(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, it.K.r)) d -= .05; drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r - .06, z: eye.z + dir.z * d }, { x: dir.x * k + (P.vx || 0), y: dir.y * k + 1.4, z: dir.z * k + (P.vz || 0) }); play('take'); }
+export function toss() { const it = hold.it; if (!it) return; aim(); const k = it.kind === 'apple' ? 11 : it.kind === 'pumpkin' ? 5.5 : it.half ? clamp(9 - (it.K.r + it.K.w) * 7, 3, 9) : 7.5, P = X.P; let d = .45; while (d > 0 && inside(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, it.K.r)) d -= .05; drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r - .06, z: eye.z + dir.z * d }, { x: dir.x * k + (P.vx || 0), y: dir.y * k + 1.4, z: dir.z * k + (P.vz || 0) }); play('take'); }
 
 function rest(it) { it.awake = false; if (it.mine) { it.mine = false; onChange('rest', it.id, [it.p.x, it.p.y, it.p.z].map(q => +q.toFixed(3))); } }
 export function place(it, x, yy, z) { it.awake = it.mine = false; Object.assign(it.p, { x, y: yy, z }); it.g.position.set(x, yy + it.K.r, z); X.dirty(); }
 function fly(it, dt) { // 떨어지고 튀고 구르기
-  const { p, v, K } = it, r = K.r, n = Math.min(24, Math.max(1, Math.ceil(Math.hypot(v.x, v.y, v.z) * dt / .06))), h = dt / n;
+  const { p, v, K } = it, r = K.r, rq = K.q || r, n = Math.min(24, Math.max(1, Math.ceil(Math.hypot(v.x, v.y, v.z) * dt / .06))), h = dt / n;
   for (let i = 0; i < n; i++) {
-    v.y -= 9.8 * h; const ox = p.x, oy = p.y, oz = p.z; p.x += v.x * h; p.z += v.z * h; const q = { x: p.x, z: p.z, y: p.y + .03 }; X.push(q, r, 0, r * 2 - .04); const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
+    v.y -= 9.8 * h; const ox = p.x, oy = p.y, oz = p.z; p.x += v.x * h; p.z += v.z * h; const q = { x: p.x, z: p.z, y: p.y + .03 }; X.push(q, rq, 0, Math.max(.01, r * 2 - .04)); const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
     if (l > 1e-4) { p.x = q.x; p.z = q.z; const a = dx / l, b = dz / l, s = v.x * a + v.z * b; if (s < 0) { v.x -= a * s * (1 + K.b); v.z -= b * s * (1 + K.b); if (s < -1) play('hit', p, -s); } }
     p.y += v.y * h; let g = WD.H(p.x, p.z), hard = false; for (const s of X.near(p.x, p.z, .02)) if (inBox(s, p.x, p.z, .005)) { if (s.y1 <= oy + .05 && s.y1 > g) { g = s.y1; hard = true; } else if (v.y > 0 && s.y0 >= oy + r * 2 - .02 && p.y + r * 2 > s.y0) { p.y = s.y0 - r * 2; v.y *= -.2; } }
     if (p.y <= g) { const s = -v.y; p.y = g; if (s > .7) { v.y = s * K.b * (hard ? 1 : .6); if (s > 1.2) play('hit', p, s); } else v.y = 0; const f = Math.exp(-h * (K.w ? 9 : hard ? 1.6 : 3.2)); v.x *= f; v.z *= f; if (v.y === 0 && Math.hypot(v.x, v.z) < .12) { v.x = v.z = 0; rest(it); break; } }
@@ -156,17 +158,18 @@ function fly(it, dt) { // 떨어지고 튀고 구르기
   it.g.position.set(p.x, p.y + r, p.z);
 }
 const off = new THREE.Vector3(); let clock = 0;
-export function hand(it, x, yy, z, yaw) { it.g.position.set(x - Math.sin(yaw) * .4, yy + 1.02, z - Math.cos(yaw) * .4); it.g.rotation.set(0, yaw, 0); }
+export function hand(it, x, yy, z, yaw) { it.g.position.set(x - Math.sin(yaw) * .4, yy + 1.02, z - Math.cos(yaw) * .4); it.g.rotation.set(0, yaw + (it.half ? it.dy : 0), 0); }
 export function stepThings(dt) { // 카메라를 놓은 뒤 부른다
   clock += dt; const { P, cam } = X; listen({ x: P.x, y: P.y + 1.5, z: P.z }); const near = Math.hypot(P.x + 24, P.z) < 40; for (const t of things) if (t.tick && near) t.tick(dt, clock);
   let mv = false; for (const it of items) if (it.awake) { fly(it, Math.min(dt, .05)); mv = true; } if (mv) X.dirty();
-  const it = hold.it; if (it) { if (P.third) hand(it, P.x, P.y, P.z, P.yaw); else { off.set(...it.K.at); it.g.position.copy(off.applyQuaternion(cam.quaternion)).add(cam.position); it.g.rotation.set(0, P.yaw + .3, 0); } }
+  const it = hold.it; if (it) { if (P.third) hand(it, P.x, P.y, P.z, P.yaw); else { off.set(...it.K.at); it.g.position.copy(off.applyQuaternion(cam.quaternion)).add(cam.position); it.g.rotation.set(0, it.half ? P.yaw + it.dy : P.yaw + .3, 0); } }
 }
 // 바라보는 물건. tight: 정확히 겨눴는가
-export function pick(wide) {
-  if (X.P.car || X.P.bike) return null; aim(); const flat = X.P.third; let best = null, bs = wide; const fl = Math.hypot(dir.x, dir.z) || 1;
-  for (const t of things) { if (t.item && (hold.it || t.item.by)) continue; const dx = t.x - eye.x, dy = t.y - eye.y, dz = t.z - eye.z; if (Math.abs(dx) > 3.3 || Math.abs(dz) > 3.3 || Math.abs(dy) > 2) continue; const l = Math.hypot(dx, dy, dz); if (l > (t.reach || (t.item ? 2.2 : 2))) continue; const h = Math.hypot(dx, dz) || 1e-3; const a = flat ? h < .3 ? 0 : Math.acos(clamp((dx * dir.x + dz * dir.z) / h / fl, -1, 1)) : Math.acos(clamp((dx * dir.x + dy * dir.y + dz * dir.z) / l, -1, 1)), s = a - Math.atan(t.r / l) + l * .02 + (t.r > .3 ? .04 : 0); if (s >= bs) continue; if (!seen(t, l)) continue; bs = s; best = t; }
+export function pick(wide, ray) {
+  if (X.P.car || X.P.bike) return null; aim(ray); const flat = X.P.third && !ray, more = X.P.sit ? 1 : 0; let best = null, bs = wide; const fl = Math.hypot(dir.x, dir.z) || 1;
+  for (const t of things) { if (t.loose || t.off?.() || t.item && (hold.it || t.item.by)) continue; if (ray && reach(t.x, t.y, t.z) > (t.reach || 2) + .3) continue; const dx = t.x - eye.x, dy = t.y - eye.y, dz = t.z - eye.z; if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(dy) > 4) continue; const l = Math.hypot(dx, dy, dz); if (!ray && l > (t.reach || (t.item ? 2.2 : 2)) + more) continue; const h = Math.hypot(dx, dz) || 1e-3; const a = flat ? h < .3 ? 0 : Math.acos(clamp((dx * dir.x + dz * dir.z) / h / fl, -1, 1)) : Math.acos(clamp((dx * dir.x + dy * dir.y + dz * dir.z) / l, -1, 1)), s = a - Math.atan(t.r / l) + l * .02 + (t.r > .3 ? .04 : 0); if (s >= bs) continue; if (!seen(t, l)) continue; bs = s; best = t; }
   return best && { t: best, s: bs };
 }
+export function clear(o, d, l) { eye.copy(o); return seen({ x: o.x + d.x * l, y: o.y + d.y * l, z: o.z + d.z * l, r: .1 }, l); }
 function seen(t, l) { const m = l - Math.max(.38, t.r); for (let d = .15; d < m; d += .1) { const f = d / l, x = eye.x + (t.x - eye.x) * f, yy = eye.y + (t.y - eye.y) * f, z = eye.z + (t.z - eye.z) * f; for (const s of X.near(x, z, .01)) if (yy > s.y0 && yy < s.y1 && inBox(s, x, z, 0)) return false; } return true; }
 export const snapshot = () => ({ s: Object.fromEntries(things.filter(t => !t.item && t.s && !(t.id.startsWith('light') && t.s < 0)).map(t => [t.id, t.s]).concat(things.filter(t => t.id.startsWith('light') && t.s === 0).map(t => [t.id, 0]))), i: items.filter(it => !it.by && Math.hypot(it.g.position.x - it.home[0], it.g.position.y - it.home[1], it.g.position.z - it.home[2]) > .02).map(it => [it.id, +it.p.x.toFixed(3), +it.p.y.toFixed(3), +it.p.z.toFixed(3)]) });

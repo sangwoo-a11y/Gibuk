@@ -111,34 +111,36 @@ const V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(
 // 늘어나는 숫자 통: 보통 배열보다 메모리를 절반쯤 쓴다
 class Nums { constructor(T) { this.a = new T(256); this.length = 0; } push(...v) { const n = this.length + v.length; if (n > this.a.length) { const b = new this.a.constructor(Math.max(n, this.a.length * 2)); b.set(this.a); this.a = b; } this.a.set(v, this.length); this.length = n; } done() { return this.a.slice(0, this.length); } }
 const drop = function () { this.array = null; }; // 그래픽으로 올린 뒤에는 원본을 버린다
+export const prims = []; // 조각 목록: 재질, 그림 자료 속 구간, 바깥 상자. 물건을 하나씩 들어낼 때 쓴다 (loose.js)
 export class Builder {
-  constructor(name) { this.name = name; this.b = {}; }
+  constructor(name, log = false) { this.name = name; this.b = {}; this.log = log ? [] : null; this.mute = this.fix = 0; }
+  mark(k, o, i0) { const seg = this.seg; this.seg = null; if (!this.log || this.mute) return; const B = this.b[k], a = B.p.a, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = o * 3; i < B.p.length; i += 3) for (let j = 0; j < 3; j++) { const v = a[i + j]; if (v < b[j]) b[j] = v; if (v > b[j + 3]) b[j + 3] = v; } this.log.push({ k, i0, n: B.i.length - i0, b, seg, fix: this.fix > 0, m: null }); }
   buf(k) { return this.b[k] ||= { p: new Nums(Float32Array), n: new Nums(Float32Array), u: new Nums(Float32Array), i: new Nums(Uint32Array) }; }
   quad(k, a, b, c, d, uv) { // 반시계 방향 네 점
     [a, b, c, d] = [a, b, c, d].map(q => [cutAt('x', q[0]), cutAt('y', q[1]), cutAt('z', q[2])]);
-    const B = this.buf(k), o = B.p.length / 3;
+    const B = this.buf(k), o = B.p.length / 3, i0 = B.i.length;
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     B.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) B.n.push(nx, ny, nz);
     if (uv) B.u.push(...uv); else { const [s, t] = uvs(k); for (const q of [a, b, c, d]) Math.abs(ny) > .7 ? B.u.push(q[0] / s, -q[2] / t) : Math.abs(nx) > Math.abs(nz) ? B.u.push(-Math.sign(nx) * q[2] / s, q[1] / t) : B.u.push(Math.sign(nz) * q[0] / s, q[1] / t); }
-    B.i.push(o, o + 1, o + 2, o, o + 2, o + 3); return this;
+    B.i.push(o, o + 1, o + 2, o, o + 2, o + 3); this.mark(k, o, i0); return this;
   }
   // 축 정렬 상자 (기본: 충돌 있음)
   box(k, x0, y0, z0, x1, y1, z1, col = true) {
     if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0]; if (z0 > z1) [z0, z1] = [z1, z0];
     if (col) solid(x0, y0, z0, x1, y1, z1);
-    const e = grow(k); x0 -= e; y0 -= e; z0 -= e; x1 += e; y1 += e; z1 += e;
+    const e = grow(k); x0 -= e; y0 -= e; z0 -= e; x1 += e; y1 += e; z1 += e; const Q0 = this.buf(k), o0 = Q0.p.length / 3, i0 = Q0.i.length; this.mute++;
     this.quad(k, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]).quad(k, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0])
       .quad(k, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]).quad(k, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0])
-      .quad(k, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad(k, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); return this;
+      .quad(k, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad(k, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); this.mute--; this.mark(k, o0, i0); return this;
   }
   geo(k, g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sc = null, raw = false) {
     if (!raw) { x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); }
-    const B = this.buf(k), o = B.p.length / 3, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
+    const B = this.buf(k), o = B.p.length / 3, i0 = B.i.length, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
     M4.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), sc ? V.set(...sc).clone() : S1); N3.getNormalMatrix(M4);
     for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i).applyMatrix4(M4); B.p.push(V.x, V.y, V.z); V.fromBufferAttribute(na, i).applyMatrix3(N3).normalize(); B.n.push(V.x, V.y, V.z); B.u.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0); }
     if (g.index) for (const i of g.index.array) B.i.push(o + i); else for (let i = 0; i < pa.count; i++) B.i.push(o + i);
-    return this;
+    this.mark(k, o, i0); return this;
   }
   // 회전 가능한 상자 (중심 기준, 충돌 없음)
   obox(k, cx, cy, cz, w, h, d, ry = 0, rx = 0, rz = 0) {
@@ -161,7 +163,7 @@ export class Builder {
   tube(k, a, b, r0, r1 = r0, seg = 6) {
     [a, b] = [a, b].map(q => [cutAt('x', q[0]), cutAt('y', q[1]), cutAt('z', q[2])]);
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); if (L < 1e-4) return this;
-    const g = new THREE.CylinderGeometry(r1, r0, L, seg, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L)));
+    const g = new THREE.CylinderGeometry(r1, r0, L, seg, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L))); this.seg = [a, b, Math.max(r0, r1)];
     return this.geo(k, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0, 0, 0, null, true);
   }
   path(k, pts, r, seg = 6) { for (let i = 1; i < pts.length; i++) this.tube(k, pts[i - 1], pts[i], r, r, seg); return this; }
@@ -178,13 +180,13 @@ export class Builder {
     g.computeVertexNormals(); return this.geo(k, g, 0, 0, 0, 0, 0, 0, null, true);
   }
   // 구멍 뚫린 벽. axis 'x' = x방향으로 긴 벽(z가 고정). holes: [a,b,y0,y1]
-  wall(k, axis, c0, c1, a0, a1, y0, y1, holes = []) { // 조각이 맞닿는 곳의 숨은 옆면은 그리지 않는다 (이음매로 새어 보인다)
+  wall(k, axis, c0, c1, a0, a1, y0, y1, holes = []) { this.fix++; // 조각이 맞닿는 곳의 숨은 옆면은 그리지 않는다 (이음매로 새어 보인다)
     const e = grow(k), A = c0 - e, D = c1 + e, x = axis === 'x', P = (a, y, c) => x ? [a, y, c] : [c, y, a], q = (a, b, c, d) => x ? this.quad(k, a, b, c, d) : this.quad(k, d, c, b, a);
     const put = (a, b, p, t, l) => { if (b - a < .001 || t - p < .001) return; if (x) solid(a, p, c0, b, t, c1); else solid(c0, p, a, c1, t, b); const o = l ? .002 : 0; a -= o; b += o;
       q(P(a, p, D), P(b, p, D), P(b, t, D), P(a, t, D)); q(P(b, p, A), P(a, p, A), P(a, t, A), P(b, t, A)); q(P(a, p, A), P(b, p, A), P(b, p, D), P(a, p, D)); q(P(a, t, D), P(b, t, D), P(b, t, A), P(a, t, A)); };
     const end = (a, s, p, t) => { if (t - p > .001) s > 0 ? q(P(a, p, D), P(a, p, A), P(a, t, A), P(a, t, D)) : q(P(a, p, A), P(a, p, D), P(a, t, D), P(a, t, A)); };
     let c = a0 - e; end(c, -1, y0, y1); end(a1 + e, 1, y0, y1);
-    for (const h of [...holes].sort((p, q) => p[0] - q[0])) { const [a, b, p, t] = h; put(c, a, y0, y1); put(a, b, y0, p, 1); put(a, b, t, y1, 1); for (const [u, s] of [[a, 1], [b, -1]]) end(u, s, Math.max(y0, p), Math.min(y1, t)); c = b; } put(c, a1 + e, y0, y1); return this;
+    for (const h of [...holes].sort((p, q) => p[0] - q[0])) { const [a, b, p, t] = h; put(c, a, y0, y1); put(a, b, y0, p, 1); put(a, b, t, y1, 1); for (const [u, s] of [[a, 1], [b, -1]]) end(u, s, Math.max(y0, p), Math.min(y1, t)); c = b; } put(c, a1 + e, y0, y1); this.fix--; return this;
   }
   // 미닫이창: axis 'x'/'z'
   win(axis, c, a0, a1, y0, y1, n = 2, frame = 'white', glass = 'glass', d = .08) {
@@ -194,7 +196,7 @@ export class Builder {
     bx(glass, a0 + f, a1 - f, y0 + f, y1 - f, .008, true); return this;
   }
   // 원호 벽
-  arc(k, cx, cz, r0, r1, a0, a1, y0, y1, seg = 14, col = true) {
+  arc(k, cx, cz, r0, r1, a0, a1, y0, y1, seg = 14, col = true) { this.fix++;
     let len = 0; for (let i = 0; i < seg; i++) {
       const p = a0 + (a1 - a0) * i / seg, q = a0 + (a1 - a0) * (i + 1) / seg, c = [Math.cos(p), Math.cos(q)], s = [Math.sin(p), Math.sin(q)], [us, vs] = uvs(k);
       const A = r => [[cx + r * c[0], cz + r * s[0]], [cx + r * c[1], cz + r * s[1]]], [o0, o1] = A(r1), [i0, i1] = A(r0), l2 = len + r1 * Math.abs(q - p);
@@ -204,15 +206,16 @@ export class Builder {
       this.quad(k, [i0[0], y1, i0[1]], [i1[0], y1, i1[1]], [o1[0], y1, o1[1]], [o0[0], y1, o0[1]]).quad(k, [o0[0], y0, o0[1]], [o1[0], y0, o1[1]], [i1[0], y0, i1[1]], [i0[0], y0, i0[1]]);
       if (col) solid(Math.min(o0[0], o1[0], i0[0], i1[0]), y0, Math.min(o0[1], o1[1], i0[1], i1[1]), Math.max(o0[0], o1[0], i0[0], i1[0]), y1, Math.max(o0[1], o1[1], i0[1], i1[1]));
       len = l2;
-    } return this;
+    } this.fix--; return this;
   }
   build(parent, { cast = true, receive = true } = {}) {
     const G = new THREE.Group(); G.name = this.name;
     for (const k in this.b) {
       const B = this.b[k], g = new THREE.BufferGeometry(); for (const [n, q, z] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2]]) g.setAttribute(n, new THREE.BufferAttribute(q.done(), z));
       g.setIndex(new THREE.BufferAttribute(B.p.length < 196605 ? new Uint16Array(B.i.a.subarray(0, B.i.length)) : B.i.done(), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); for (const q of [g.index, ...Object.values(g.attributes)]) q.onUpload(drop); this.b[k] = null;
-      const m = new THREE.Mesh(g, mat(k)); m.castShadow = cast && !['glass', 'frost'].includes(k); m.receiveShadow = receive; if (k === 'glass') m.renderOrder = 5; G.add(m);
+      const m = new THREE.Mesh(g, mat(k)); m.castShadow = cast && !['glass', 'frost'].includes(k); m.receiveShadow = receive; if (k === 'glass') m.renderOrder = 5; G.add(m); if (this.log) for (const p of this.log) if (p.k === k) p.m = m;
     }
+    if (this.log) { for (const p of this.log) prims.push(p); this.log = null; }
     this.b = {}; parent.add(G); return G;
   }
 }
@@ -229,10 +232,11 @@ export function tree(B, k, x, y, z, { h = 4, r = .16, seed = 1, spread = .8, cro
     if (lv >= depth) return; const c = lv === 0 ? 4 : R() < .45 ? 3 : 2, a0 = R() * 6.28;
     for (let i = 0; i < c; i++) { const a = a0 + i * 6.283 / c + R() * .7, side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), nd = dir.clone().multiplyScalar(1 - spread * .55).addScaledVector(side, spread * (.6 + R() * .5)).addScaledVector(up, .12).normalize(); grow(q, nd, len * (lv === 0 ? 1.0 : .72 + R() * .16), rr * (.62 + R() * .14), lv + 1); }
   };
-  x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); withCut({}, () => grow(new THREE.Vector3(x, y, z), up.clone(), h * trunk, r, 0));
+  x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); B.mute++; withCut({}, () => grow(new THREE.Vector3(x, y, z), up.clone(), h * trunk, r, 0)); B.mute--;
 }
-export function shrub(B, k, x, y, z, h, seed, n = 14) { x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); const R = rng(seed); withCut({}, () => { for (let i = 0; i < n; i++) { const a = R() * 6.28, s = h * (.25 + R() * .3), m = [x + Math.cos(a) * s * .5, y + h * .5, z + Math.sin(a) * s * .5], e = [x + Math.cos(a) * s, y + h * (.75 + R() * .3), z + Math.sin(a) * s]; B.tube(k, [x, y, z], m, .013, .01, 4).tube(k, m, e, .01, .004, 3); if (R() < .6) B.tube(k, m, [m[0] + (R() - .5) * .4, m[1] + h * .35, m[2] + (R() - .5) * .4], .007, .003, 3); } }); }
+export function shrub(B, k, x, y, z, h, seed, n = 14) { x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); const R = rng(seed), Q0 = B.buf(k), o0 = Q0.p.length / 3, i0 = Q0.i.length; B.mute++; withCut({}, () => { for (let i = 0; i < n; i++) { const a = R() * 6.28, s = h * (.25 + R() * .3), m = [x + Math.cos(a) * s * .5, y + h * .5, z + Math.sin(a) * s * .5], e = [x + Math.cos(a) * s, y + h * (.75 + R() * .3), z + Math.sin(a) * s]; B.tube(k, [x, y, z], m, .013, .01, 4).tube(k, m, e, .01, .004, 3); if (R() < .6) B.tube(k, m, [m[0] + (R() - .5) * .4, m[1] + h * .35, m[2] + (R() - .5) * .4], .007, .003, 3); } }); B.mute--; B.fix++; B.mark(k, o0, i0); B.fix--; }
 export function thuja(B, k, x, y, z, h, seed) { // 측백·향나무: 위로 뻗는 납작한 잎 다발 뭉치
-  x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); const R = rng(seed), n = Math.round(150 + h * 90); withCut({}, () => B.tube('bark', [x, y, z], [x, y + h * .5, z], .03, .01, 5));
+  x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); const R = rng(seed), n = Math.round(150 + h * 90), Q0 = B.buf(k), o0 = Q0.p.length / 3, i0 = Q0.i.length; B.mute++; withCut({}, () => B.tube('bark', [x, y, z], [x, y + h * .5, z], .03, .01, 5)); B.mute--;
   for (let i = 0; i < n; i++) { const t = R(), a = R() * 6.283, r = h * .3 * Math.pow(1 - t, .75) * Math.min(1, t * 7 + .45) * (.55 + R() * .5), c = Math.cos(a), s = Math.sin(a), l = h * (.09 + R() * .09), w = l * .32, px = x + c * r, py = y + .05 + t * h * .93, pz = z + s * r, q = a + (R() - .5) * 1.6, cx = -Math.sin(q) * w, cz = Math.cos(q) * w, B2 = B.buf(k), o = B2.p.length / 3; B2.p.push(px - cx, py, pz - cz, px + cx, py, pz + cz, px + c * l * .35, py + l, pz + s * l * .35); for (let j = 0; j < 3; j++) { const v = .6 + R() * .4; B2.n.push(c * v, .75, s * v); } B2.u.push(0, 0, 1, 0, .5, 1); B2.i.push(o, o + 1, o + 2); }
+  B.fix++; B.mark(k, o0, i0); B.fix--;
 }
