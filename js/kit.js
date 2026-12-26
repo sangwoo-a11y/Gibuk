@@ -111,7 +111,7 @@ const V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(
 // 늘어나는 숫자 통: 보통 배열보다 메모리를 절반쯤 쓴다
 class Nums { constructor(T) { this.a = new T(256); this.length = 0; } push(...v) { const n = this.length + v.length; if (n > this.a.length) { const b = new this.a.constructor(Math.max(n, this.a.length * 2)); b.set(this.a); this.a = b; } this.a.set(v, this.length); this.length = n; } done() { return this.a.slice(0, this.length); } }
 const drop = function () { this.array = null; }; // 그래픽으로 올린 뒤에는 원본을 버린다
-export const prims = []; // 조각 목록: 재질, 그림 자료 속 구간, 바깥 상자. 물건을 하나씩 들어낼 때 쓴다 (loose.js)
+export const prims = []; // 조각 목록: 재질, 그림 자료 속 구간, 바깥 상자. 누른 자리의 조각을 찾을 때 쓴다 (loose.js)
 export class Builder {
   constructor(name, log = false) { this.name = name; this.b = {}; this.log = log ? [] : null; this.mute = this.fix = 0; }
   mark(k, o, i0) { const seg = this.seg; this.seg = null; if (!this.log || this.mute) return; const B = this.b[k], a = B.p.a, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = o * 3; i < B.p.length; i += 3) for (let j = 0; j < 3; j++) { const v = a[i + j]; if (v < b[j]) b[j] = v; if (v > b[j + 3]) b[j + 3] = v; } this.log.push({ k, i0, n: B.i.length - i0, b, seg, fix: this.fix > 0, m: null }); }

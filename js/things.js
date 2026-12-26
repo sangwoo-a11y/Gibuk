@@ -3,20 +3,18 @@
 import { THREE, Builder, mat, tex, solid, inBox } from './kit.js';
 import { F, PLAN, SPAWN } from './home.js';
 import { play, hum, listen } from './sound.js';
-import * as WD from './world.js';
 const PI = Math.PI, { W, X0, V, LW, HN, HS, LS, S, EE, EB, UE, US, N } = PLAN, y = F, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FACE = { s: 0, e: PI / 2, n: PI, w: -PI / 2 };
 
-export const things = [], items = [], byId = {};
-export const hold = { it: null };
+export const things = [], byId = {};
 export let onChange = () => {}; export const setHook = f => { onChange = f; };
 let X; // { scene, inG, P, cam, near, push, dirty }
 
 export let extra = {}; export const setExtra = e => { extra = e; }; // 늦게 온 사람에게 함께 보낼 것
 export function add(t) { t.s ??= 0; t.k = t.s; t.r ??= .15; byId[t.id] = t; things.push(t); return t; }
 export function apply(id, s, quiet = false) { const t = byId[id]; if (!t) return; const o = t.s; t.s = s; t.set?.(s, o, quiet); if (!quiet) X.dirty(); }
-export function use(t) { if (t.item) return take(t.item); if (t.open) return t.open(); if (t.hit) { t.hit(); return onChange('hit', t.id); } const n = (t.s + 1) % (t.n || 2); apply(t.id, n); onChange('set', t.id, n); }
-export const label = t => t.item ? `${t.item.name} 들기` : t.verb ? t.verb(t.s) : `${t.label} ${t.s ? '끄기' : '켜기'}`;
+export function use(t) { if (t.open) return t.open(); if (t.hit) { t.hit(); return onChange('hit', t.id); } const n = (t.s + 1) % (t.n || 2); apply(t.id, n); onChange('set', t.id, n); }
+export const label = t => t.verb ? t.verb(t.s) : `${t.label} ${t.s ? '끄기' : '켜기'}`;
 
 export function grp(make, parent = X.inG, cast = true) { const B = new Builder('thing'); make(B); return B.build(parent, { cast }); }
 // 앞면 가운데(cx,cy,cz)를 바라볼 때 왼쪽 a 에서 오른쪽 b 까지의 문짝. hinge: 'l'|'r'. pic: 사진 이름과 u 범위
@@ -112,17 +110,17 @@ function sounders() {
   { const t = add({ id: 'phone', x: -20.73, y: y + .08, z: LS - .59, r: .13, verb: () => '전화 울리기', hit() { play('ring', t); } }); }
 }
 
-// ── 들고 옮기는 물건 ──
+// ── 여기저기 놓인 작은 물건 ──
 const KIND = {
-  apple: { name: '사과', r: .045, b: .35, at: [.2, -.2, -.5], make: B => B.geo('red', new THREE.LatheGeometry([[0, -.036], [.018, -.043], [.036, -.03], [.046, 0], [.044, .02], [.03, .037], [.012, .036], [0, .026]].map(p => new THREE.Vector2(...p)), 18)).tube('woodDark', [0, .026, 0], [.006, .056, 0], .0025, .002, 5) },
-  cup: { name: '컵', r: .045, b: .15, at: [.2, -.2, -.5], make: B => B.lathe('white', [[.03, -.045], [.038, -.04], [.043, .045], [.038, .045], [.033, -.033], [0, -.033]], 0, 0, 0, 1, 24).geo('white', new THREE.TorusGeometry(.024, .006, 8, 18), .052, 0, 0) },
-  seat: { name: '방석', r: .05, w: .2, b: .02, at: [.12, -.42, -.75], make: B => B.pad('quiltP', 0, 0, 0, .48, .09, .48, 0, 0, 0, .04) },
-  seat2: { name: '남색 방석', r: .07, w: .2, b: .02, at: [.12, -.42, -.75], make: B => B.pad('navy', 0, 0, 0, .44, .13, .4, 0, 0, 0, .06) },
-  pumpkin: { name: '호박', r: .125, b: .08, at: [.05, -.4, -.72], make: B => { for (let i = 0; i < 9; i++) { const a = i * 6.28 / 9; B.ball('pumpkin', Math.cos(a) * .094, 0, Math.sin(a) * .094, .085, .118, .085, 10); } B.tube('straw', [0, .09, 0], [.012, .15, .006], .014, .01, 6); } },
+  apple: B => B.geo('red', new THREE.LatheGeometry([[0, -.036], [.018, -.043], [.036, -.03], [.046, 0], [.044, .02], [.03, .037], [.012, .036], [0, .026]].map(p => new THREE.Vector2(...p)), 18)).tube('woodDark', [0, .026, 0], [.006, .056, 0], .0025, .002, 5),
+  cup: B => B.lathe('white', [[.03, -.045], [.038, -.04], [.043, .045], [.038, .045], [.033, -.033], [0, -.033]], 0, 0, 0, 1, 24).geo('white', new THREE.TorusGeometry(.024, .006, 8, 18), .052, 0, 0),
+  seat: B => B.pad('quiltP', 0, 0, 0, .48, .09, .48, 0, 0, 0, .04),
+  seat2: B => B.pad('navy', 0, 0, 0, .44, .13, .4, 0, 0, 0, .06),
+  pumpkin: B => { for (let i = 0; i < 9; i++) { const a = i * 6.28 / 9; B.ball('pumpkin', Math.cos(a) * .094, 0, Math.sin(a) * .094, .085, .118, .085, 10); } B.tube('straw', [0, .09, 0], [.012, .15, .006], .014, .01, 6); },
 };
 const proto = {};
 function buildItems() {
-  const put = (kind, x, yy, z, ry = 0) => { const K = KIND[kind]; proto[kind] ||= grp(K.make, new THREE.Group()); const g = proto[kind].clone(); g.position.set(x, yy, z); g.rotation.y = ry; X.scene.add(g); const it = { id: 'i' + items.length, kind, name: K.name, K, g, home: [x, yy, z, ry], p: { x, y: yy - K.r, z }, v: { x: 0, y: 0, z: 0 }, awake: false, by: null }; items.push(it); const t = { id: it.id, item: it, r: Math.max(K.r, K.w || 0) + .03, get x() { return g.position.x; }, get y() { return g.position.y; }, get z() { return g.position.z; } }; things.push(t); it.t = t; };
+  const put = (kind, x, yy, z, ry = 0) => { proto[kind] ||= grp(KIND[kind], new THREE.Group()); const g = proto[kind].clone(); g.position.set(x, yy, z); g.rotation.y = ry; X.scene.add(g); };
   for (const [a, b] of [[-23.2, -.36], [-23.1, -.3], [-23.19, -.24], [-23.11, -.41]]) put('apple', a, y + .763 + .044, b, a * 9);
   put('apple', -23.153, y + .885, -.33, 2);
   for (const [k, x, yy, z, r] of SPAWN) put(k, x, yy, z, r);
@@ -130,46 +128,19 @@ function buildItems() {
   put('seat', -21.5, y + .045, .12, .4); put('seat2', -21.95, y + .065, .06, .1);
   for (const [x, yy] of [[-27.41, .6], [-27.09, .6], [-27.25, .835]]) put('pumpkin', x, y + yy, N + .24, x);
 }
-export function take(it, who = 'me', tell = true) { if (!it || it.by) return; it.by = who; it.awake = it.mine = false; it.dy = it.g.rotation.y - X.P.yaw; if (who === 'me') { hold.it = it; play('take'); } if (tell) onChange('take', it.id); X.dirty(); }
-export function drop(it, p, v, tell = true) { it.by = null; if (hold.it === it) hold.it = null; Object.assign(it.p, p); Object.assign(it.v, v); it.awake = true; it.mine = tell; it.n = 0; it.g.rotation.set(0, it.g.rotation.y, 0); if (tell) onChange('drop', it.id, [p.x, p.y, p.z, v.x, v.y, v.z].map(q => +q.toFixed(3))); }
 const eye = new THREE.Vector3(), dir = new THREE.Vector3();
 function aim(ray) { const { P, cam } = X; if (ray) { eye.copy(ray.o); dir.copy(ray.d); return; } eye.set(P.x, P.third ? P.y + (P.sit ? .8 : 1.5) : cam.position.y, P.z); const c = Math.cos(P.pitch); dir.set(-Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c); }
-const inside = (x, yy, z, m = .02) => { if (yy < WD.H(x, z)) return true; for (const s of X.near(x, z, m)) if (yy > s.y0 && yy < s.y1 && inBox(s, x, z, m)) return true; return false; };
 export const reach = (x, yy, z) => Math.hypot(x - X.P.x, yy - X.P.y - 1.1, z - X.P.z) - (X.P.sit ? 1 : 0); // 몸에서 얼마나 먼가
-export function put(ray) { // 바라보거나 누른 곳 바로 앞까지 옮겨 놓는다
-  const it = hold.it; if (!it) return; aim(ray); const w = Math.max(it.K.r, it.K.w || 0), far = X.P.third && !ray ? .8 : 1.7; let d = .15; if (ray) while (d < 6 && reach(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d) > 1.9) d += .05; if (d >= 6) d = X.P.third ? 3 : .8; const d0 = d;
-  for (; d < 7; d += .04) { const x = eye.x + dir.x * d, yy = eye.y + dir.y * d, z = eye.z + dir.z * d; if (inside(x, yy, z) || (ray ? reach(x, yy, z) > 1.95 : d > far)) break; } d = Math.max(Math.min(d0, d), d - .05 - w * (dir.y < -.5 ? .4 : 1)); drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r * .6, z: eye.z + dir.z * d }, { x: 0, y: 0, z: 0 }); play('take');
-}
-export function toss() { const it = hold.it; if (!it) return; aim(); const k = it.kind === 'apple' ? 11 : it.kind === 'pumpkin' ? 5.5 : it.half ? clamp(9 - (it.K.r + it.K.w) * 7, 3, 9) : 7.5, P = X.P; let d = .45; while (d > 0 && inside(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, it.K.r)) d -= .05; drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r - .06, z: eye.z + dir.z * d }, { x: dir.x * k + (P.vx || 0), y: dir.y * k + 1.4, z: dir.z * k + (P.vz || 0) }); play('take'); }
-
-function rest(it) { it.awake = false; if (it.mine) { it.mine = false; onChange('rest', it.id, [it.p.x, it.p.y, it.p.z].map(q => +q.toFixed(3))); } }
-export function place(it, x, yy, z) { it.awake = it.mine = false; Object.assign(it.p, { x, y: yy, z }); it.g.position.set(x, yy + it.K.r, z); X.dirty(); }
-function fly(it, dt) { // 떨어지고 튀고 구르기
-  const { p, v, K } = it, r = K.r, rq = K.q || r, n = Math.min(24, Math.max(1, Math.ceil(Math.hypot(v.x, v.y, v.z) * dt / .06))), h = dt / n;
-  for (let i = 0; i < n; i++) {
-    v.y -= 9.8 * h; const ox = p.x, oy = p.y, oz = p.z; p.x += v.x * h; p.z += v.z * h; const q = { x: p.x, z: p.z, y: p.y + .03 }; X.push(q, rq, 0, Math.max(.01, r * 2 - .04)); const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
-    if (l > 1e-4) { p.x = q.x; p.z = q.z; const a = dx / l, b = dz / l, s = v.x * a + v.z * b; if (s < 0) { v.x -= a * s * (1 + K.b); v.z -= b * s * (1 + K.b); if (s < -1) play('hit', p, -s); } }
-    p.y += v.y * h; let g = WD.H(p.x, p.z), hard = false; for (const s of X.near(p.x, p.z, .02)) if (inBox(s, p.x, p.z, .005)) { if (s.y1 <= oy + .05 && s.y1 > g) { g = s.y1; hard = true; } else if (v.y > 0 && s.y0 >= oy + r * 2 - .02 && p.y + r * 2 > s.y0) { p.y = s.y0 - r * 2; v.y *= -.2; } }
-    if (p.y <= g) { const s = -v.y; p.y = g; if (s > .7) { v.y = s * K.b * (hard ? 1 : .6); if (s > 1.2) play('hit', p, s); } else v.y = 0; const f = Math.exp(-h * (K.w ? 9 : hard ? 1.6 : 3.2)); v.x *= f; v.z *= f; if (v.y === 0 && Math.hypot(v.x, v.z) < .12) { v.x = v.z = 0; rest(it); break; } }
-    if (!K.w) { const d = Math.hypot(p.x - ox, p.z - oz); if (d > 1e-5) it.g.rotateOnWorldAxis(eye.set((p.z - oz) / d, 0, -(p.x - ox) / d), d / r); }
-  }
-  if ((it.n += dt) > 12) rest(it); // 끝없이 구르지 않게
-  if (WD.inWater(p.x, p.z, p.y)) { const [x, yy, z] = it.home; Object.assign(p, { x, y: yy - r, z }); rest(it); } // 물에 빠지면 제자리로
-  it.g.position.set(p.x, p.y + r, p.z);
-}
-const off = new THREE.Vector3(); let clock = 0;
-export function hand(it, x, yy, z, yaw) { it.g.position.set(x - Math.sin(yaw) * .4, yy + 1.02, z - Math.cos(yaw) * .4); it.g.rotation.set(0, yaw + (it.half ? it.dy : 0), 0); }
+let clock = 0;
 export function stepThings(dt) { // 카메라를 놓은 뒤 부른다
   clock += dt; const { P, cam } = X; listen({ x: P.x, y: P.y + 1.5, z: P.z }); const near = Math.hypot(P.x + 24, P.z) < 40; for (const t of things) if (t.tick && near) t.tick(dt, clock);
-  let mv = false; for (const it of items) if (it.awake) { fly(it, Math.min(dt, .05)); mv = true; } if (mv) X.dirty();
-  const it = hold.it; if (it) { if (P.third) hand(it, P.x, P.y, P.z, P.yaw); else { off.set(...it.K.at); it.g.position.copy(off.applyQuaternion(cam.quaternion)).add(cam.position); it.g.rotation.set(0, it.half ? P.yaw + it.dy : P.yaw + .3, 0); } }
 }
 // 바라보는 물건. tight: 정확히 겨눴는가
 export function pick(wide, ray) {
   if (X.P.car || X.P.bike) return null; aim(ray); const flat = X.P.third && !ray, more = X.P.sit ? 1 : 0; let best = null, bs = wide; const fl = Math.hypot(dir.x, dir.z) || 1;
-  for (const t of things) { if (t.loose || t.off?.() || t.item && (hold.it || t.item.by)) continue; if (ray && reach(t.x, t.y, t.z) > (t.reach || 2) + .3) continue; const dx = t.x - eye.x, dy = t.y - eye.y, dz = t.z - eye.z; if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(dy) > 4) continue; const l = Math.hypot(dx, dy, dz); if (!ray && l > (t.reach || (t.item ? 2.2 : 2)) + more) continue; const h = Math.hypot(dx, dz) || 1e-3; const a = flat ? h < .3 ? 0 : Math.acos(clamp((dx * dir.x + dz * dir.z) / h / fl, -1, 1)) : Math.acos(clamp((dx * dir.x + dy * dir.y + dz * dir.z) / l, -1, 1)), s = a - Math.atan(t.r / l) + l * .02 + (t.r > .3 ? .04 : 0); if (s >= bs) continue; if (!seen(t, l)) continue; bs = s; best = t; }
+  for (const t of things) { if (t.off?.()) continue; if (ray && reach(t.x, t.y, t.z) > (t.reach || 2) + .3) continue; const dx = t.x - eye.x, dy = t.y - eye.y, dz = t.z - eye.z; if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(dy) > 4) continue; const l = Math.hypot(dx, dy, dz); if (!ray && l > (t.reach || 2) + more) continue; const h = Math.hypot(dx, dz) || 1e-3; const a = flat ? h < .3 ? 0 : Math.acos(clamp((dx * dir.x + dz * dir.z) / h / fl, -1, 1)) : Math.acos(clamp((dx * dir.x + dy * dir.y + dz * dir.z) / l, -1, 1)), w = Math.atan(t.r / l), s = (a < w ? (a / w - 1) * .05 + l * .004 : a - w + l * .02) + (t.r > .3 ? .04 : 0); if (s >= bs) continue; if (!t.free && !seen(t, l)) continue; bs = s; best = t; }
   return best && { t: best, s: bs };
 }
 export function clear(o, d, l) { eye.copy(o); return seen({ x: o.x + d.x * l, y: o.y + d.y * l, z: o.z + d.z * l, r: .1 }, l); }
 function seen(t, l) { const m = l - Math.max(.38, t.r); for (let d = .15; d < m; d += .1) { const f = d / l, x = eye.x + (t.x - eye.x) * f, yy = eye.y + (t.y - eye.y) * f, z = eye.z + (t.z - eye.z) * f; for (const s of X.near(x, z, .01)) if (yy > s.y0 && yy < s.y1 && inBox(s, x, z, 0)) return false; } return true; }
-export const snapshot = () => ({ s: Object.fromEntries(things.filter(t => !t.item && t.s && !(t.id.startsWith('light') && t.s < 0)).map(t => [t.id, t.s]).concat(things.filter(t => t.id.startsWith('light') && t.s === 0).map(t => [t.id, 0]))), i: items.filter(it => !it.by && Math.hypot(it.g.position.x - it.home[0], it.g.position.y - it.home[1], it.g.position.z - it.home[2]) > .02).map(it => [it.id, +it.p.x.toFixed(3), +it.p.y.toFixed(3), +it.p.z.toFixed(3)]) });
+export const snapshot = () => ({ s: Object.fromEntries(things.filter(t => t.s && !(t.id.startsWith('light') && t.s < 0)).map(t => [t.id, t.s]).concat(things.filter(t => t.id.startsWith('light') && t.s === 0).map(t => [t.id, 0]))) });

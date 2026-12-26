@@ -17,7 +17,6 @@ export function play(name, p, a = 0) {
   else if (name === 'door') { hiss(t, .22, .16 * v, 420, 1.4, 180); tone(95, t + .02, .12, .16 * v); }
   else if (name === 'close') { tone(80, t, .16, .32 * v, 'sine', 50); hiss(t, .07, .22 * v, 700, 1); }
   else if (name === 'click') { hiss(t, .025, .35 * v, 2600, 2); }
-  else if (name === 'hit') { tone(150, t, .09, Math.min(.35, a * .07) * v, 'sine', 70); hiss(t, .05, Math.min(.2, a * .04) * v, 900); }
   else if (name === 'light') { hiss(t, .1, .13 * v, 3200, 1); hiss(t + .15, .9, .1 * v, 300, .7, 700); }
   else if (name === 'sear') hiss(t, .9, .3 * v, 5200, .6, 3600);
   else if (name === 'eat') for (let i = 0; i < 4; i++) hiss(t + i * .2, .08, .22 * v, 900 + i * 90, 1.6, 500);
@@ -27,7 +26,6 @@ export function play(name, p, a = 0) {
   else if (name === 'win') [60, 64, 67, 72].forEach((n, i) => tone(440 * 2 ** ((n - 69) / 12), t + i * .14, .6, .2 * v, 'triangle'));
   else if (name === 'knock') { if (a === 'soft') hiss(t, .1, .3 * v, 320, .7, 160); else if (a === 'glass') { tone(1900, t, .25, .12 * v); tone(3100, t, .14, .06 * v); } else if (a === 'metal') { tone(520, t, .3, .13 * v, 'triangle'); tone(1370, t, .2, .07 * v); hiss(t, .03, .16 * v, 2400); } else if (a === 'wood') for (const q of [0, .13]) { tone(230, t + q, .07, .28 * v, 'triangle', 150); hiss(t + q, .025, .16 * v, 1200); } else { tone(120, t, .06, .25 * v, 'sine', 80); hiss(t, .04, .16 * v, 800); } }
   else if (name === 'pop') tone(620, t, .09, .22 * v, 'sine', 880);
-  else if (name === 'take') hiss(t, .09, .1 * v, 1500, .8, 800);
 }
 // 계속 나는 소리. set(크기) 로 켜고 끈다
 const HUM = { water: ['bandpass', 1900, .6, .5], fan: ['lowpass', 420, .7, .5], air: ['lowpass', 900, .5, .22], wash: ['lowpass', 210, 3, 1.3], gas: ['bandpass', 520, .8, .28], micro: ['bandpass', 120, 6, 2.4], fire: ['lowpass', 340, .4, .085], sizzle: ['highpass', 4200, .4, .03] };

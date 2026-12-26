@@ -12,7 +12,7 @@ export const SEATS = [[-11.3, -2.75, 1.35], [-11.35, -1.95, 1.62], [-10.95, -1.2
 export const fireOn = () => !!byId.fire?.s;
 
 // ── 고기 굽기 ──
-const MEAT = [['삼겹살', 0xdf8f8c, 0xa8622f], ['목살', 0xcf6f69, 0x8c5228], ['소시지', 0xc9604c, 0x7d2f1c]], MANY = 4, plates = [], slots = []; let ate = 0;
+const MEAT = [['삼겹살', 0xdf8f8c, 0xa8622f], ['목살', 0xcf6f69, 0x8c5228], ['소시지', 0xc9604c, 0x7d2f1c]], MANY = [3, 3, 2], plates = [], slots = []; let ate = 0;
 const SIDE = 11, name = d => d < .6 ? '덜 익음' : d < 1 ? '익는 중' : d < 2.1 ? '노릇노릇' : '탔음'; // 한 면 익는 데 걸리는 초
 function grill() { // 사진처럼 바닥에 바로 피운 모닥불, 둘레에 엎어 놓은 노란 상자
   const { x, z } = FIRE, y = .27, gx = x + .78, R = rng(5);
@@ -43,12 +43,12 @@ function grill() { // 사진처럼 바닥에 바로 피운 모닥불, 둘레에 
   } });
   SEATS.forEach(([a, b], i) => add({ id: 'seat' + i, x: a, y: .3, z: b, r: .24, reach: 2.2, verb: () => '앉기', off: () => X.P.sit?.i === i, open: () => X.sit({ i, x: a, z: b, y: .31, yaw: Math.atan2(a - x - .25, b - z) }) }));
   // 접시의 고기를 누르면 그 고기가 석쇠의 빈자리로 간다. 석쇠에 올라간 만큼 접시에서 줄고, 먹으면 다시 채워진다
-  MEAT.forEach(([n], k) => { const c = { x: gx + .87, y: .345, z: z - .33 + k * .33 }, g = []; for (let i = 0; i < MANY; i++) { const p = piece(k); p.g.position.set(c.x + (i % 2 ? .01 : -.008), c.y + i * (k === 2 ? .03 : .021), c.z + (i % 2 ? .012 : -.012)); p.g.rotation.y = 1.2 + i * .5; p.g.scale.setScalar(.88); X.inG.add(p.g); g.push(p.g); } plates.push(g);
-    add({ id: 'plate' + k, ...c, y: .38, r: .13, reach: 2.3, verb: () => n + ' 올리기', open() { if (left(k) < 1) return X.toast(n + '은(는) 다 올렸어요'.replace('은(는)', k === 2 ? '는' : '은')); const q = slots.find(q => !q.t.s); if (!q) return X.toast('석쇠가 꽉 찼어요'); if (!fireOn()) X.toast('불을 피워야 익어요'); apply(q.t.id, 1 + k * 2); onChange('set', q.t.id, 1 + k * 2); } }); });
-  const leaf = add({ id: 'leaf', x: gx + 1.16, y: .38, z: z + .32, r: .1, reach: 2.3, verb: () => '상추 먹기', hit() { play('eat', leaf); } });
+  MEAT.forEach(([n], k) => { const c = { x: gx + .87, y: .345, z: z - .33 + k * .33 }, g = []; for (let i = 0; i < MANY[k]; i++) { const p = piece(k); p.g.position.set(c.x + (i % 2 ? .01 : -.008), c.y + i * (k === 2 ? .03 : .021), c.z + (i % 2 ? .012 : -.012)); p.g.rotation.y = 1.2 + i * .5; p.g.scale.setScalar(.88); X.inG.add(p.g); g.push(p.g); } plates.push(g);
+    add({ id: 'plate' + k, ...c, y: .38, r: .13, reach: 2.3, free: 1, verb: () => n + ' 올리기', open() { if (left(k) < 1) return X.toast(n + '은(는) 다 올렸어요'.replace('은(는)', k === 2 ? '는' : '은')); const q = slots.find(q => !q.t.s); if (!q) return X.toast('석쇠가 꽉 찼어요'); if (!fireOn()) X.toast('불을 피워야 익어요'); apply(q.t.id, 1 + k * 2); onChange('set', q.t.id, 1 + k * 2); } }); });
+  const leaf = add({ id: 'leaf', x: gx + 1.16, y: .38, z: z + .32, r: .1, reach: 2.3, free: 1, verb: () => '상추 먹기', hit() { play('eat', leaf); } });
   for (let i = 0; i < 8; i++) meat(i, gx - .36 + (i % 4) * .24, y + .012, z + (i < 4 ? .13 : -.13));
 }
-const left = k => MANY - slots.filter(q => q.t.s && (q.t.s - 1 >> 1) === k).length, fill = () => plates.forEach((g, k) => { const n = left(k); g.forEach((e, i) => { e.visible = i < n; }); });
+const left = k => MANY[k] - slots.filter(q => q.t.s && (q.t.s - 1 >> 1) === k).length, fill = () => plates.forEach((g, k) => { const n = left(k); g.forEach((e, i) => { e.visible = i < n; }); });
 function piece(k) { // 고기 한 점. ms 는 아랫면과 윗면
   const g = new THREE.Group(), ms = [0, 1].map(() => new THREE.MeshStandardMaterial({ roughness: .5, color: MEAT[k][1] })), fat = k === 2 ? null : new THREE.MeshStandardMaterial({ color: 0xf1dfcc, roughness: .5 }), part = (geo, m, px, py, pz) => { const e = new THREE.Mesh(geo, m); e.position.set(px, py, pz); e.castShadow = true; g.add(e); return e; };
   if (k === 0) { for (const [j, h] of [[0, .004], [1, .012]]) for (let i = 0; i < 3; i++) part(new THREE.BoxGeometry(.17, .008, .028), ms[j], 0, h, -.029 + i * .029); for (const s of [-.0145, .0145]) part(new THREE.BoxGeometry(.172, .0168, .006), fat, 0, .008, s); }
@@ -59,7 +59,7 @@ function piece(k) { // 고기 한 점. ms 는 아랫면과 윗면
 function meat(i, x, y, z) { // 석쇠의 한 자리. 상태 0 비었음, 1 + 종류×2 앞면 굽기, 그다음 수가 뒷면 굽기
   const g = new THREE.Group(), kinds = MEAT.map((m, k) => piece(k)), burnt = new THREE.Color(0x17100c), C = MEAT.map(m => [new THREE.Color(m[1]), new THREE.Color(m[2])]); for (const p of kinds) g.add(p.g); g.position.set(x, y, z); g.visible = false; X.inG.add(g);
   const q = { a: 0, b: 0, at: 0, g }, col = (c, d, m) => d < 1 ? m.color.copy(c[0]).lerp(c[1], clamp(d, 0, 1)) : m.color.copy(c[1]).lerp(burnt, clamp((d - 1.5) / 1, 0, 1)); let flip = 0, fly = 0; const kind = s => s - 1 >> 1, back = s => s > 0 && !(s & 1);
-  const t = q.t = add({ id: 'meat' + i, n: 7, sync: true, x, y: y + .01, z, r: .055, reach: 2.1, off: () => !t.s,
+  const t = q.t = add({ id: 'meat' + i, n: 7, sync: true, x, y: y + .01, z, r: .065, reach: 2.1, free: 1, off: () => !t.s,
     verb: s => !s ? '' : back(s) ? `${MEAT[kind(s)][0]} 먹기 (${name(q.a > 2.1 ? q.a : q.b)})` : `${MEAT[kind(s)][0]} 뒤집기 (${name(q.a)})`,
     set(s, o, quiet) { g.visible = s > 0; kinds.forEach((p, k) => { p.g.visible = k === kind(s); }); if (s && !back(s)) { q.a = q.b = 0; fly = quiet ? 0 : 1; if (!quiet) play('sear', t); } else if (s) { flip = quiet ? 0 : 1; if (!quiet) play('sear', t); } else if (o && !quiet) play('eat', t); q.at = performance.now(); fill(); },
     open() { let n; if (!t.s) return; if (!back(t.s)) { if (q.a < .6) return X.toast(fireOn() ? '아직 덜 익었어요' : '불이 꺼져 있어요'); n = t.s + 1; } else { if (q.b < .6) return X.toast(fireOn() ? '뒷면이 덜 익었어요' : '불이 꺼져 있어요'); const bad = q.a > 2.1 || q.b > 2.1; n = 0; ate++; X.toast(bad ? '탔어요. 써요!' : `맛있어요! ${ate}개째 먹었어요`); } apply(t.id, n); onChange('set', t.id, n); },
