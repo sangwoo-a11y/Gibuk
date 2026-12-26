@@ -41,11 +41,27 @@ const DEF = {
   carton: [0, 1, 1, 0xb58c5f, .95], straw: [0, 1, 1, 0xb98f58, 1], stone: [0, 1, 1, 0x857d72, 1], leaf: [0, 1, 1, 0x2f6b2b, .8, { side: 2 }], leafDry: [0, 1, 1, 0x7a5a36, 1, { side: 2 }], mum: [0, 1, 1, 0xf2c616, .8], flower: [0, 1, 1, 0xdc3f36, .8],
   thuja: [0, 1, 1, 0x5a7038, 1, { side: 2 }], thujaY: [0, 1, 1, 0xb9962c, 1, { side: 2 }], herb: [0, 1, 1, 0x46502f, 1], crop: [0, 1, 1, 0x5f8a45, 1, { side: 2 }], soil: ['litter', 2.5, 2.5, 0xd0ac88, 1], pumpkin: [0, 1, 1, 0xc49a6c, .7],
   carpaint: [0, 1, 1, 0xb4c0cc, .28, { metalness: .55 }], carglass: [0, 1, 1, 0x1b2329, .1, { metalness: .4 }],
-  glass: [0, 1, 1, 0x8fb0b2, .04, { transparent: true, opacity: .24, metalness: .2, depthWrite: false }], frost: [0, 1, 1, 0xeef4f2, .8, { transparent: true, opacity: .72 }],
+  sealD: [0, 1, 1, 0x5f5a44, .8], glass: [0, 1, 1, 0x8fb0b2, .04, { transparent: true, opacity: .27, metalness: .35, envMapIntensity: 2.2, depthWrite: false }], frost: [0, 1, 1, 0xeef4f2, .8, { transparent: true, opacity: .72 }],
   darkGlass: [0, 1, 1, 0x26343a, .12, { metalness: .5 }], mirror: [0, 1, 1, 0xc9cfcf, .08, { metalness: .8 }],
   lamp: [0, 1, 1, 0xffffff, 1, { emissive: 0xfff1d0, emissiveIntensity: 1.2 }], tube: [0, 1, 1, 0xffffff, 1, { emissive: 0xf4f8ff, emissiveIntensity: 1.1 }], led: [0, 1, 1, 0x111111, 1, { emissive: 0x3a7bff, emissiveIntensity: 1 }],
   floralQuilt: [0, 1, 1, 0xa8cfe0, .95], quiltP: [0, 1, 1, 0xd9a3ae, .95], quiltG: [0, 1, 1, 0x7d8a45, .95], quiltW: [0, 1, 1, 0xe5e1dc, .95], bale: [0, 1, 1, 0xf3f4f4, .45],
 };
+// 단색 재질에 얼룩·결·천 무늬를 더한다 (정적 물체라 위치가 곧 세계 좌표)
+const CLOTH = { quiltP: [0xb8475f, 0x6f8a4e, 13], floralQuilt: [0xe9edf0, 0x6d9cc0, 9], quiltW: [0xc9a4a4, 0x9fb3a0, 15], quiltG: [0xc8b56a, 0x59643a, 12], pink: 1, navy: 1, purple: 1, sack: 1, sackGreen: 1, sky: 1, teal: 1, woodRed: 1, carton: 2, straw: 1 };
+const GL = c => `vec3(${['r', 'g', 'b'].map(k => new THREE.Color(c)[k].toFixed(3))})`;
+function aged(m, cloth) {
+  const pat = Array.isArray(cloth) ? `vec3 q=vP*${cloth[2].toFixed(1)};vec3 qi=floor(q);vec3 qf=fract(q)-.5-(vec3(n3(qi*1.7+.3),n3(qi*2.3+5.1),n3(qi*1.1+9.2))-.5)*.7;float fl=1.-smoothstep(.2,.3,length(qf)*(1.+.25*sin(atan(qf.y+qf.z,qf.x)*5.)));diffuseColor.rgb=mix(diffuseColor.rgb,h3(qi)<.55?${GL(cloth[0])}:${GL(cloth[1])},fl*.75*step(h3(qi+4.),.62));` : '';
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vP;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <map_fragment>', `float dd=length(vViewPosition);float g1=n3(vP*2.3),g2=n3(vP*vec3(9.,3.5,9.));float k1=1.-smoothstep(4.,18.,dd);diffuseColor.rgb*=.86+.17*g1+.13*g2*k1;${cloth ? 'float wv=sin(vP.x*420.)*sin(vP.y*420.+vP.z*420.);diffuseColor.rgb*=1.+.07*wv*(1.-smoothstep(.5,2.2,dd));' : ''}${pat}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(g2-.5)*.22,.05,1.);');
+  };
+  m.customProgramCacheKey = () => 'aged' + (cloth ? JSON.stringify(cloth) : '');
+}
 export const mats = {};
 export function mat(k) {
   if (mats[k]) return mats[k];
@@ -54,19 +70,27 @@ export function mat(k) {
   const o = { ...(d[5] || {}) }, bump = o.bump; delete o.bump;
   const m = mats[k] = new THREE.MeshStandardMaterial({ color: d[3], roughness: d[4], ...o });
   if (d[0]) m.map = tex(d[0], true);
+  if (!d[0] && !o.transparent && !o.emissive && !['mirror', 'chrome', 'carpaint', 'carglass', 'darkGlass'].includes(k)) aged(m, CLOTH[k]);
   if (bump) { m.bumpMap = tex(bump, true); m.bumpScale = 1.4; }
   return m;
 }
 const uvs = k => { const d = DEF[k]; return d ? [d[1], d[2]] : [1, 1]; };
 
+// 공간 끼워 넣기: [[자리, 간격]] 간격>0이면 자리 너머를 +쪽으로, <0이면 자리 앞을 -쪽으로 민다. 걸친 것은 늘어나고 나머지는 모양 그대로 옮겨진다
+let CUT = {};
+export function withCut(c, fn) { const o = CUT; CUT = c; try { return fn(); } finally { CUT = o; } }
+export function cutAt(a, v) { let d = 0; for (const [b, g] of CUT[a] || []) if (g > 0 ? v > b : v < b) d += g; return v + d; }
 export const solids = [];
-export function solid(x0, y0, z0, x1, y1, z1) { const s = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, z0: Math.min(z0, z1), z1: Math.max(z0, z1), on: true }; solids.push(s); return s; }
+export function solid(x0, y0, z0, x1, y1, z1) {
+  x0 = cutAt('x', x0); x1 = cutAt('x', x1); y0 = cutAt('y', y0); y1 = cutAt('y', y1); z0 = cutAt('z', z0); z1 = cutAt('z', z1);
+  const s = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, z0: Math.min(z0, z1), z1: Math.max(z0, z1), on: true }; solids.push(s); return s; }
 
 const V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
 export class Builder {
   constructor(name) { this.name = name; this.b = {}; }
   buf(k) { return this.b[k] ||= { p: [], n: [], u: [], i: [] }; }
   quad(k, a, b, c, d, uv) { // 반시계 방향 네 점
+    [a, b, c, d] = [a, b, c, d].map(q => [cutAt('x', q[0]), cutAt('y', q[1]), cutAt('z', q[2])]);
     const B = this.buf(k), o = B.p.length / 3;
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -82,7 +106,8 @@ export class Builder {
       .quad(k, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad(k, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
     if (col) solid(x0, y0, z0, x1, y1, z1); return this;
   }
-  geo(k, g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sc = null) {
+  geo(k, g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sc = null, raw = false) {
+    if (!raw) { x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); }
     const B = this.buf(k), o = B.p.length / 3, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
     M4.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), sc ? V.set(...sc).clone() : S1); N3.getNormalMatrix(M4);
     for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i).applyMatrix4(M4); B.p.push(V.x, V.y, V.z); V.fromBufferAttribute(na, i).applyMatrix3(N3).normalize(); B.n.push(V.x, V.y, V.z); B.u.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0); }
@@ -102,9 +127,10 @@ export class Builder {
     const g = new THREE.SphereGeometry(1, seg, seg), p = g.attributes.position; for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i); const f = 1 + amp * (Math.sin(V.x * 5 + seed) * Math.cos(V.z * 6 + seed * 2) + .5 * Math.sin(V.y * 11 + V.x * 9 + seed)); p.setXYZ(i, V.x * f, Math.max(V.y * f, -.7), V.z * f); } g.computeVertexNormals(); return this.geo(k, g, x, y, z, seed, 0, 0, [rx, ry, rz]);
   }
   tube(k, a, b, r0, r1 = r0, seg = 6) {
+    [a, b] = [a, b].map(q => [cutAt('x', q[0]), cutAt('y', q[1]), cutAt('z', q[2])]);
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); if (L < 1e-4) return this;
     const g = new THREE.CylinderGeometry(r1, r0, L, seg, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L)));
-    return this.geo(k, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    return this.geo(k, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0, 0, 0, null, true);
   }
   path(k, pts, r, seg = 6) { for (let i = 1; i < pts.length; i++) this.tube(k, pts[i - 1], pts[i], r, r, seg); return this; }
   ring(k, x, y, z, R, r, ry = 0, rx = 0, seg = 24) { return this.geo(k, new THREE.TorusGeometry(R, r, 6, seg), x, y, z, ry, rx); }
@@ -113,10 +139,11 @@ export class Builder {
   pic(name, cx, cy, cz, w, h, dir) { return this.geo('@' + name, new THREE.PlaneGeometry(w, h), cx, cy, cz, { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[dir]); }
   // (z,y) 다각형을 x방향으로 밀어낸 덩어리
   extrudeX(k, x0, x1, pts) {
+    x0 = cutAt('x', x0); x1 = cutAt('x', x1); pts = pts.map(q => [cutAt('z', q[0]), cutAt('y', q[1])]);
     const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false }); // shape x=z, y=y, depth→x
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i); p.setXYZ(i, x0 + c, b, a); }
     const id = g.index; if (id) for (let i = 0; i < id.count; i += 3) { const t = id.getX(i); id.setX(i, id.getX(i + 1)); id.setX(i + 1, t); } else for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); }
-    g.computeVertexNormals(); return this.geo(k, g);
+    g.computeVertexNormals(); return this.geo(k, g, 0, 0, 0, 0, 0, 0, null, true);
   }
   // 구멍 뚫린 벽. axis 'x' = x방향으로 긴 벽(z가 고정). holes: [a,b,y0,y1]
   wall(k, axis, c0, c1, a0, a1, y0, y1, holes = []) {
@@ -162,10 +189,10 @@ export function tree(B, k, x, y, z, { h = 4, r = .16, seed = 1, spread = .8, cro
     if (lv >= depth) return; const c = lv === 0 ? 4 : R() < .45 ? 3 : 2, a0 = R() * 6.28;
     for (let i = 0; i < c; i++) { const a = a0 + i * 6.283 / c + R() * .7, side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), nd = dir.clone().multiplyScalar(1 - spread * .55).addScaledVector(side, spread * (.6 + R() * .5)).addScaledVector(up, .12).normalize(); grow(q, nd, len * (lv === 0 ? 1.0 : .72 + R() * .16), rr * (.62 + R() * .14), lv + 1); }
   };
-  grow(new THREE.Vector3(x, y, z), up.clone(), h * trunk, r, 0);
+  x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); withCut({}, () => grow(new THREE.Vector3(x, y, z), up.clone(), h * trunk, r, 0));
 }
-export function shrub(B, k, x, y, z, h, seed, n = 14) { const R = rng(seed); for (let i = 0; i < n; i++) { const a = R() * 6.28, s = h * (.25 + R() * .3), m = [x + Math.cos(a) * s * .5, y + h * .5, z + Math.sin(a) * s * .5], e = [x + Math.cos(a) * s, y + h * (.75 + R() * .3), z + Math.sin(a) * s]; B.tube(k, [x, y, z], m, .013, .01, 4).tube(k, m, e, .01, .004, 3); if (R() < .6) B.tube(k, m, [m[0] + (R() - .5) * .4, m[1] + h * .35, m[2] + (R() - .5) * .4], .007, .003, 3); } }
+export function shrub(B, k, x, y, z, h, seed, n = 14) { x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); const R = rng(seed); withCut({}, () => { for (let i = 0; i < n; i++) { const a = R() * 6.28, s = h * (.25 + R() * .3), m = [x + Math.cos(a) * s * .5, y + h * .5, z + Math.sin(a) * s * .5], e = [x + Math.cos(a) * s, y + h * (.75 + R() * .3), z + Math.sin(a) * s]; B.tube(k, [x, y, z], m, .013, .01, 4).tube(k, m, e, .01, .004, 3); if (R() < .6) B.tube(k, m, [m[0] + (R() - .5) * .4, m[1] + h * .35, m[2] + (R() - .5) * .4], .007, .003, 3); } }); }
 export function thuja(B, k, x, y, z, h, seed) { // 측백·향나무: 위로 뻗는 납작한 잎 다발 뭉치
-  const R = rng(seed), n = Math.round(150 + h * 90); B.tube('bark', [x, y, z], [x, y + h * .5, z], .03, .01, 5);
+  x = cutAt('x', x); y = cutAt('y', y); z = cutAt('z', z); const R = rng(seed), n = Math.round(150 + h * 90); withCut({}, () => B.tube('bark', [x, y, z], [x, y + h * .5, z], .03, .01, 5));
   for (let i = 0; i < n; i++) { const t = R(), a = R() * 6.283, r = h * .3 * Math.pow(1 - t, .75) * Math.min(1, t * 7 + .45) * (.55 + R() * .5), c = Math.cos(a), s = Math.sin(a), l = h * (.09 + R() * .09), w = l * .32, px = x + c * r, py = y + .05 + t * h * .93, pz = z + s * r, q = a + (R() - .5) * 1.6, cx = -Math.sin(q) * w, cz = Math.cos(q) * w, B2 = B.buf(k), o = B2.p.length / 3; B2.p.push(px - cx, py, pz - cz, px + cx, py, pz + cz, px + c * l * .35, py + l, pz + s * l * .35); for (let j = 0; j < 3; j++) { const v = .6 + R() * .4; B2.n.push(c * v, .75, s * v); } B2.u.push(0, 0, 1, 0, .5, 1); B2.i.push(o, o + 1, o + 2); }
 }
