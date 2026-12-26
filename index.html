@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>기북 집 오픈월드</title>
+<meta name="claude:search" content="기북면 시골집과 마을을 걸어 다니는 3D 오픈월드. 마당, 집 안, 옥상, 논과 산을 둘러본다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<style>
+:root{--ink:#20292b;--paper:#f3eee2;--brick:#a5522f;--green:#176a4e}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#1d3f6e;color:var(--ink);font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+[hidden]{display:none!important}#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{outline:3px solid #ffd35c;outline-offset:2px}
+#intro{position:fixed;inset:0;display:flex;align-items:flex-end;background:linear-gradient(#1d56a800 30%,#0d1d18d9);padding:clamp(20px,5vw,56px);padding-bottom:max(28px,env(safe-area-inset-bottom))}
+#intro div.in{color:#fff;width:min(560px,100%)}h1{font-size:clamp(34px,8vw,64px);line-height:1.08;margin:0 0 12px;font-weight:800;letter-spacing:-.03em;text-wrap:balance}#intro p{margin:0 0 18px;font-size:16px;line-height:1.6;max-width:34em}
+#track{height:4px;background:#ffffff40;margin:0 0 8px}#bar{height:100%;width:0;background:#ffd35c;transition:width .3s}#msg{font-size:14px;min-height:1.4em}
+#start{margin-top:14px;min-height:52px;padding:0 26px;background:var(--brick);color:#fff;font-weight:700;font-size:17px;border-radius:4px}#start:disabled{background:#5c6463;cursor:default}
+.chip{min-height:44px;padding:0 14px;background:#f3eee2ec;border-radius:4px;font-weight:600;font-size:14px;white-space:nowrap}
+#top{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}#row{display:flex;gap:6px;flex-wrap:wrap}
+#where{color:#fff;font-weight:800;font-size:22px;text-shadow:0 1px 6px #000a}
+#places{display:grid;grid-template-columns:repeat(2,minmax(104px,1fr));gap:4px;background:#f3eee2f2;padding:6px;border-radius:6px;max-height:calc(100vh - 170px);overflow:auto}#places button{min-height:44px;background:#fff;border-radius:3px;font-size:14px;padding:0 10px;text-align:left}#places button:hover{background:#ffe9b0}
+#map{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;width:148px;height:148px;border-radius:50%;border:3px solid var(--paper);background:var(--paper)}
+#act{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:var(--green);color:#fff;min-height:48px;font-size:16px}
+#run{position:fixed;right:18px;bottom:max(34px,env(safe-area-inset-bottom));width:72px;height:72px;border-radius:50%;display:none}#run[aria-pressed=true]{background:#ffd35c}
+#joy{display:none;position:fixed;width:112px;height:112px;border-radius:50%;background:#fff3;border:2px solid #fff8;pointer-events:none}#nub{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#fffc}
+#help{position:fixed;left:12px;bottom:34px;color:#fff;font-size:14px;line-height:1.6;text-shadow:0 1px 4px #000;transition:opacity 1.5s;pointer-events:none}#help.fade{opacity:0}
+#attr{position:fixed;left:12px;bottom:max(6px,env(safe-area-inset-bottom));font-size:11px;color:#fffd;text-shadow:0 0 3px #000}#attr a{color:inherit}
+#dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fffb;pointer-events:none}
+.t{display:none}@media(pointer:coarse){.k{display:none}.t{display:inline}#run{display:block}}
+@media(max-width:560px){#map{width:104px;height:104px}#row{max-width:calc(100vw - 140px)}.chip{padding:0 11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="3D 마을 화면"></canvas>
+<div id="hud" hidden><div id="dot"></div>
+ <div id="top"><div id="where"></div><div id="row"><button class="chip" id="go" aria-expanded="false">장소</button><button class="chip" id="time">낮</button><button class="chip" id="view">1인칭</button></div><div id="places" hidden></div></div>
+ <canvas id="map" width="296" height="296" aria-label="주변 지도"></canvas><button class="chip" id="act" hidden></button><button class="chip" id="run" aria-pressed="false">달리기</button><div id="joy"><div id="nub"></div></div>
+ <div id="help"><span class="k">WASD 걷기 · 마우스 둘러보기 · Shift 달리기 · Space 점프<br>E 문/자전거 · V 시점 · T 시간 · M 장소</span><span class="t">왼쪽을 밀어 걷고, 오른쪽을 밀어 둘러보세요</span></div></div>
+<div id="intro"><div class="in"><h1>기북 집</h1><p>대문에서 시작해 마당, 집 안, 옥상, 마을 길까지 걸어 보세요.</p><div id="track"><div id="bar"></div></div><div id="msg" role="status">불러오는 중</div><button id="start" disabled>준비 중</button></div></div>
+<div id="attr">도로 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · 표고 Terrain Tiles (Mapzen)</div>
+<script type="module" src="js/main.js"></script>
+</body></html>

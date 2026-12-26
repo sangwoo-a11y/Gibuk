@@ -1,0 +1,171 @@
+// 공용 도구: 재질, 정적 지오메트리 빌더, 충돌 상자
+import * as THREE from '../lib/three.module.min.js';
+export { THREE };
+
+export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+const manager = new THREE.LoadingManager();
+export const loading = manager;
+const loader = new THREE.TextureLoader(manager), texCache = {};
+export function tex(name, repeat = false) {
+  const k = name + repeat;
+  if (!texCache[k]) {
+    const t = texCache[k] = loader.load(`tex/${name}.jpg`);
+    t.colorSpace = name.endsWith('_b') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 8;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  }
+  return texCache[k];
+}
+
+// [텍스처, 한 장이 덮는 가로(m), 세로(m), 색, 거칠기, 추가 옵션]
+const DEF = {
+  brick: ['brick', 1.05, 1.1, 0xffffff, .9, { bump: 'brick_b' }],
+  block: ['block', .8, .8, 0xffffff, 1], cream: ['cream', 3, 3, 0xffffff, .95],
+  yard: ['yard', 6.5, 6.5, 0xf2ece2, .97], roof: ['roof', 4, 4, 0xe6fff4, .85], stub: ['stubble', 3, 3, 0xffffff, 1],
+  litter: ['litter', 2.2, 2.2, 0xffffff, 1], granite: ['granite', 1, 1, 0xffffff, .6], asphalt: ['asphalt', 4, 4, 0xffffff, .95],
+  lane: ['yard', 6.5, 6.5, 0xffffff, .97], laminate: ['laminate', 1.6, 1.6, 0xfff2dc, .45], jangpan: ['jangpan', 2, 2, 0xffffff, .5],
+  wallpaper: ['wallpaper', 1.6, 1.6, 0xf6f8ff, .95], paper: ['paper', 1.6, 1.6, 0xf8faff, .95], floral: ['floralceil', 1.6, 1.6, 0xffffff, .95],
+  ceil: ['ceil', 1.2, 1.2, 0xffffff, .95, { emissive: 0x3a3c42 }], bark: ['bark', .7, .7, 0xffffff, 1], barkDark: ['bark', .7, .7, 0x8d8279, 1],
+  tile: ['bathtile', 1, .33, 0xffffff, .3], wood: ['wood', .9, 1.3, 0xffffff, .5], woodRed: ['wood', .9, 1.3, 0x9c4a35, .4],
+  tableW: ['wood', .9, 1.3, 0xb98a63, .75], woodDark: ['wood', .9, 1.3, 0x7a5238, .55], plank: ['wood', .9, 1.3, 0xd8b98e, .9], tileFloor: ['bathtile', 1.2, .4, 0xd9b27e, .5],
+  tilePink: ['bathtile', 1, .33, 0xb87a78, .5],
+  green: [0, 1, 1, 0x1f9468, .8], greenDk: [0, 1, 1, 0x17724f, .85], white: [0, 1, 1, 0xf1f0ea, .6], capWhite: [0, 1, 1, 0xdedcd3, .85],
+  ivory: [0, 1, 1, 0xe3e3d2, .6], steel: [0, 1, 1, 0x767b8c, .5, { metalness: .3 }], chrome: [0, 1, 1, 0xd5d8dc, .18, { metalness: .95 }],
+  black: [0, 1, 1, 0x1b1b1d, .5], leather: [0, 1, 1, 0x3a3433, .42], rubber: [0, 1, 1, 0x202022, .9], grey: [0, 1, 1, 0x8b8f93, .7],
+  soffit: ['wood', .15, 3, 0xa35a34, .5], conc: [0, 1, 1, 0xa29d91, 1], concDark: [0, 1, 1, 0x6d6a62, 1], ladder: [0, 1, 1, 0xb9bdc0, .4, { metalness: .6 }],
+  rust: [0, 1, 1, 0x7c8078, .8], blueTin: [0, 1, 1, 0x3f7fc4, .55], blueRoof: [0, 1, 1, 0x2f74c8, .45], greyTin: [0, 1, 1, 0x9aa09b, .5], oliveTin: [0, 1, 1, 0x6e7550, .6],
+  skyTin: [0, 1, 1, 0x7db4dd, .55], siding: [0, 1, 1, 0xeeebe0, .7], brownSide: [0, 1, 1, 0x3c2a24, .75], tanSide: [0, 1, 1, 0xb67a4c, .75], orangeWall: [0, 1, 1, 0xe9c193, .9],
+  tileRoof: [0, 1, 1, 0x8a4a34, .5], tileRoofO: [0, 1, 1, 0xb25a37, .7], slate: [0, 1, 1, 0x5d5c5b, .9], greenTin: [0, 1, 1, 0x2d7a5a, .55],
+  yellow: [0, 1, 1, 0xf0b41c, .55], orange: [0, 1, 1, 0xdd5a26, .55], red: [0, 1, 1, 0xb92e2a, .55], pink: [0, 1, 1, 0xe08ea4, .85], blue: [0, 1, 1, 0x1f55b8, .55], sky: [0, 1, 1, 0x9fd0e2, .85], purple: [0, 1, 1, 0x5a3364, .85],
+  teal: [0, 1, 1, 0x1c7f66, .85], mint: [0, 1, 1, 0x7fb09c, .45], onggi: [0, 1, 1, 0x3c241d, .22], onggiLid: [0, 1, 1, 0x4a2f25, .3], navy: [0, 1, 1, 0x1f2f4c, .7], sack: [0, 1, 1, 0xdedbd2, .9], sackGreen: [0, 1, 1, 0xa9cfa0, .9],
+  carton: [0, 1, 1, 0xb58c5f, .95], straw: [0, 1, 1, 0xb98f58, 1], stone: [0, 1, 1, 0x857d72, 1], leaf: [0, 1, 1, 0x2f6b2b, .8, { side: 2 }], leafDry: [0, 1, 1, 0x7a5a36, 1, { side: 2 }], mum: [0, 1, 1, 0xf2c616, .8], flower: [0, 1, 1, 0xdc3f36, .8],
+  thuja: [0, 1, 1, 0x5a7038, 1, { side: 2 }], thujaY: [0, 1, 1, 0xb9962c, 1, { side: 2 }], herb: [0, 1, 1, 0x46502f, 1], crop: [0, 1, 1, 0x5f8a45, 1, { side: 2 }], soil: ['litter', 2.5, 2.5, 0xd0ac88, 1], pumpkin: [0, 1, 1, 0xc49a6c, .7],
+  carpaint: [0, 1, 1, 0xb4c0cc, .28, { metalness: .55 }], carglass: [0, 1, 1, 0x1b2329, .1, { metalness: .4 }],
+  glass: [0, 1, 1, 0x8fb0b2, .04, { transparent: true, opacity: .24, metalness: .2, depthWrite: false }], frost: [0, 1, 1, 0xeef4f2, .8, { transparent: true, opacity: .72 }],
+  darkGlass: [0, 1, 1, 0x26343a, .12, { metalness: .5 }], mirror: [0, 1, 1, 0xc9cfcf, .08, { metalness: .8 }],
+  lamp: [0, 1, 1, 0xffffff, 1, { emissive: 0xfff1d0, emissiveIntensity: 1.2 }], tube: [0, 1, 1, 0xffffff, 1, { emissive: 0xf4f8ff, emissiveIntensity: 1.1 }], led: [0, 1, 1, 0x111111, 1, { emissive: 0x3a7bff, emissiveIntensity: 1 }],
+  floralQuilt: [0, 1, 1, 0xa8cfe0, .95], quiltP: [0, 1, 1, 0xd9a3ae, .95], quiltG: [0, 1, 1, 0x7d8a45, .95], quiltW: [0, 1, 1, 0xe5e1dc, .95], bale: [0, 1, 1, 0xf3f4f4, .45],
+};
+export const mats = {};
+export function mat(k) {
+  if (mats[k]) return mats[k];
+  if (k.startsWith('@')) return mats[k] = new THREE.MeshStandardMaterial({ map: tex(k.slice(1)), roughness: .6 });
+  const d = DEF[k]; if (!d) throw new Error('재질 없음: ' + k);
+  const o = { ...(d[5] || {}) }, bump = o.bump; delete o.bump;
+  const m = mats[k] = new THREE.MeshStandardMaterial({ color: d[3], roughness: d[4], ...o });
+  if (d[0]) m.map = tex(d[0], true);
+  if (bump) { m.bumpMap = tex(bump, true); m.bumpScale = 1.4; }
+  return m;
+}
+const uvs = k => { const d = DEF[k]; return d ? [d[1], d[2]] : [1, 1]; };
+
+export const solids = [];
+export function solid(x0, y0, z0, x1, y1, z1) { const s = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, z0: Math.min(z0, z1), z1: Math.max(z0, z1), on: true }; solids.push(s); return s; }
+
+const V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+export class Builder {
+  constructor(name) { this.name = name; this.b = {}; }
+  buf(k) { return this.b[k] ||= { p: [], n: [], u: [], i: [] }; }
+  quad(k, a, b, c, d, uv) { // 반시계 방향 네 점
+    const B = this.buf(k), o = B.p.length / 3;
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    B.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) B.n.push(nx, ny, nz);
+    if (uv) B.u.push(...uv); else { const [s, t] = uvs(k); for (const q of [a, b, c, d]) Math.abs(ny) > .7 ? B.u.push(q[0] / s, -q[2] / t) : Math.abs(nx) > Math.abs(nz) ? B.u.push(-Math.sign(nx) * q[2] / s, q[1] / t) : B.u.push(Math.sign(nz) * q[0] / s, q[1] / t); }
+    B.i.push(o, o + 1, o + 2, o, o + 2, o + 3); return this;
+  }
+  // 축 정렬 상자 (기본: 충돌 있음)
+  box(k, x0, y0, z0, x1, y1, z1, col = true) {
+    if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0]; if (z0 > z1) [z0, z1] = [z1, z0];
+    this.quad(k, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]).quad(k, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0])
+      .quad(k, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]).quad(k, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0])
+      .quad(k, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad(k, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+    if (col) solid(x0, y0, z0, x1, y1, z1); return this;
+  }
+  geo(k, g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sc = null) {
+    const B = this.buf(k), o = B.p.length / 3, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
+    M4.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), sc ? V.set(...sc).clone() : S1); N3.getNormalMatrix(M4);
+    for (let i = 0; i < pa.count; i++) { V.fromBufferAttribute(pa, i).applyMatrix4(M4); B.p.push(V.x, V.y, V.z); V.fromBufferAttribute(na, i).applyMatrix3(N3).normalize(); B.n.push(V.x, V.y, V.z); B.u.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0); }
+    if (g.index) for (const i of g.index.array) B.i.push(o + i); else for (let i = 0; i < pa.count; i++) B.i.push(o + i);
+    return this;
+  }
+  // 회전 가능한 상자 (중심 기준, 충돌 없음)
+  obox(k, cx, cy, cz, w, h, d, ry = 0, rx = 0, rz = 0) {
+    const g = new THREE.BoxGeometry(w, h, d), [s, t] = uvs(k);
+    if (s !== 1 || t !== 1) { const u = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let i = 0; i < 24; i++) { const q = dims[i >> 2]; u.setXY(i, u.getX(i) * q[0] / s, u.getY(i) * q[1] / t); } }
+    return this.geo(k, g, cx, cy, cz, ry, rx, rz);
+  }
+  cyl(k, x, y, z, r0, r1, h, seg = 16, open = false) { return this.geo(k, new THREE.CylinderGeometry(r1, r0, h, seg, 1, open), x, y + h / 2, z); }
+  ball(k, x, y, z, rx, ry = rx, rz = rx, seg = 12) { return this.geo(k, new THREE.SphereGeometry(1, seg, Math.ceil(seg * .7)), x, y, z, 0, 0, 0, [rx, ry, rz]); }
+  // 구겨진 자루/이불 느낌
+  lump(k, x, y, z, rx, ry, rz, seed = 1, seg = 14, amp = .16) {
+    const g = new THREE.SphereGeometry(1, seg, seg), p = g.attributes.position; for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i); const f = 1 + amp * (Math.sin(V.x * 5 + seed) * Math.cos(V.z * 6 + seed * 2) + .5 * Math.sin(V.y * 11 + V.x * 9 + seed)); p.setXYZ(i, V.x * f, Math.max(V.y * f, -.7), V.z * f); } g.computeVertexNormals(); return this.geo(k, g, x, y, z, seed, 0, 0, [rx, ry, rz]);
+  }
+  tube(k, a, b, r0, r1 = r0, seg = 6) {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); if (L < 1e-4) return this;
+    const g = new THREE.CylinderGeometry(r1, r0, L, seg, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L)));
+    return this.geo(k, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  }
+  path(k, pts, r, seg = 6) { for (let i = 1; i < pts.length; i++) this.tube(k, pts[i - 1], pts[i], r, r, seg); return this; }
+  ring(k, x, y, z, R, r, ry = 0, rx = 0, seg = 24) { return this.geo(k, new THREE.TorusGeometry(R, r, 6, seg), x, y, z, ry, rx); }
+  lathe(k, prof, x, y, z, s = 1, seg = 20) { return this.geo(k, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg), x, y, z, 0, 0, 0, [s, s, s]); }
+  // 사진 재질 한 장: dir = n/s/e/w (바라보는 방향)
+  pic(name, cx, cy, cz, w, h, dir) { return this.geo('@' + name, new THREE.PlaneGeometry(w, h), cx, cy, cz, { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[dir]); }
+  // (z,y) 다각형을 x방향으로 밀어낸 덩어리
+  extrudeX(k, x0, x1, pts) {
+    const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false }); // shape x=z, y=y, depth→x
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i); p.setXYZ(i, x0 + c, b, a); }
+    const id = g.index; if (id) for (let i = 0; i < id.count; i += 3) { const t = id.getX(i); id.setX(i, id.getX(i + 1)); id.setX(i + 1, t); } else for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); }
+    g.computeVertexNormals(); return this.geo(k, g);
+  }
+  // 구멍 뚫린 벽. axis 'x' = x방향으로 긴 벽(z가 고정). holes: [a,b,y0,y1]
+  wall(k, axis, c0, c1, a0, a1, y0, y1, holes = []) {
+    const put = (a, b, p, q) => { if (b - a > .001 && q - p > .001) axis === 'x' ? this.box(k, a, p, c0, b, q, c1) : this.box(k, c0, p, a, c1, q, b); };
+    let c = a0; for (const h of [...holes].sort((p, q) => p[0] - q[0])) { put(c, h[0], y0, y1); put(h[0], h[1], y0, h[2]); put(h[0], h[1], h[3], y1); c = h[1]; } put(c, a1, y0, y1); return this;
+  }
+  // 미닫이창: axis 'x'/'z'
+  win(axis, c, a0, a1, y0, y1, n = 2, frame = 'white', glass = 'glass', d = .08) {
+    const bx = (k, a, b, p, q, t, col) => axis === 'x' ? this.box(k, a, p, c - t, b, q, c + t, col) : this.box(k, c - t, p, a, c + t, q, b, col), f = .055;
+    bx(frame, a0, a1, y0, y0 + f, d, false); bx(frame, a0, a1, y1 - f, y1, d, false); bx(frame, a0, a0 + f, y0, y1, d, false); bx(frame, a1 - f, a1, y0, y1, d, false);
+    for (let i = 1; i < n; i++) { const m = a0 + (a1 - a0) * i / n; bx(frame, m - f * .7, m + f * .7, y0, y1, d * .7, false); }
+    bx(glass, a0 + f, a1 - f, y0 + f, y1 - f, .008, true); return this;
+  }
+  // 원호 벽
+  arc(k, cx, cz, r0, r1, a0, a1, y0, y1, seg = 14, col = true) {
+    let len = 0; for (let i = 0; i < seg; i++) {
+      const p = a0 + (a1 - a0) * i / seg, q = a0 + (a1 - a0) * (i + 1) / seg, c = [Math.cos(p), Math.cos(q)], s = [Math.sin(p), Math.sin(q)], [us, vs] = uvs(k);
+      const A = r => [[cx + r * c[0], cz + r * s[0]], [cx + r * c[1], cz + r * s[1]]], [o0, o1] = A(r1), [i0, i1] = A(r0), l2 = len + r1 * Math.abs(q - p);
+      const U = [len / us, l2 / us, y0 / vs, y1 / vs];
+      this.quad(k, [o1[0], y0, o1[1]], [o0[0], y0, o0[1]], [o0[0], y1, o0[1]], [o1[0], y1, o1[1]], [-U[1], U[2], -U[0], U[2], -U[0], U[3], -U[1], U[3]]);
+      if (r0 > .01) this.quad(k, [i0[0], y0, i0[1]], [i1[0], y0, i1[1]], [i1[0], y1, i1[1]], [i0[0], y1, i0[1]], [U[0], U[2], U[1], U[2], U[1], U[3], U[0], U[3]]);
+      this.quad(k, [i0[0], y1, i0[1]], [i1[0], y1, i1[1]], [o1[0], y1, o1[1]], [o0[0], y1, o0[1]]).quad(k, [o0[0], y0, o0[1]], [o1[0], y0, o1[1]], [i1[0], y0, i1[1]], [i0[0], y0, i0[1]]);
+      if (col) solid(Math.min(o0[0], o1[0], i0[0], i1[0]), y0, Math.min(o0[1], o1[1], i0[1], i1[1]), Math.max(o0[0], o1[0], i0[0], i1[0]), y1, Math.max(o0[1], o1[1], i0[1], i1[1]));
+      len = l2;
+    } return this;
+  }
+  build(parent, { cast = true, receive = true } = {}) {
+    const G = new THREE.Group(); G.name = this.name;
+    for (const k in this.b) {
+      const B = this.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setIndex(B.i);
+      const m = new THREE.Mesh(g, mat(k)); m.castShadow = cast && !['glass', 'frost'].includes(k); m.receiveShadow = receive; if (k === 'glass') m.renderOrder = 5; G.add(m);
+    }
+    this.b = {}; parent.add(G); return G;
+  }
+}
+
+// 잎 없는 겨울나무
+export function tree(B, k, x, y, z, { h = 4, r = .16, seed = 1, spread = .8, crook = .5, depth = 5, trunk = .4, seg = 6 } = {}) {
+  const R = rng(seed); const up = new THREE.Vector3(0, 1, 0);
+  const grow = (p, d, len, rad, lv) => {
+    const n = lv === 0 ? 3 : 2; let q = p.clone(), dir = d.clone(), rr = rad;
+    for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .35) * .6, R() - .5).multiplyScalar(lv ? crook : crook * .25)).normalize(); const e = q.clone().addScaledVector(dir, len / n), r2 = rr * (lv === 0 ? .9 : .82); B.tube(k, q.toArray(), e.toArray(), rr, r2, lv < 2 ? seg + 2 : lv < 4 ? 5 : 3); q = e; rr = r2; }
+    if (lv >= depth) return; const c = lv === 0 ? 4 : R() < .45 ? 3 : 2, a0 = R() * 6.28;
+    for (let i = 0; i < c; i++) { const a = a0 + i * 6.283 / c + R() * .7, side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), nd = dir.clone().multiplyScalar(1 - spread * .55).addScaledVector(side, spread * (.6 + R() * .5)).addScaledVector(up, .12).normalize(); grow(q, nd, len * (lv === 0 ? 1.0 : .72 + R() * .16), rr * (.62 + R() * .14), lv + 1); }
+  };
+  grow(new THREE.Vector3(x, y, z), up.clone(), h * trunk, r, 0);
+}
+export function shrub(B, k, x, y, z, h, seed, n = 14) { const R = rng(seed); for (let i = 0; i < n; i++) { const a = R() * 6.28, s = h * (.25 + R() * .3), m = [x + Math.cos(a) * s * .5, y + h * .5, z + Math.sin(a) * s * .5], e = [x + Math.cos(a) * s, y + h * (.75 + R() * .3), z + Math.sin(a) * s]; B.tube(k, [x, y, z], m, .013, .01, 4).tube(k, m, e, .01, .004, 3); if (R() < .6) B.tube(k, m, [m[0] + (R() - .5) * .4, m[1] + h * .35, m[2] + (R() - .5) * .4], .007, .003, 3); } }
+export function thuja(B, k, x, y, z, h, seed) { // 측백·향나무: 위로 뻗는 납작한 잎 다발 뭉치
+  const R = rng(seed), n = Math.round(150 + h * 90); B.tube('bark', [x, y, z], [x, y + h * .5, z], .03, .01, 5);
+  for (let i = 0; i < n; i++) { const t = R(), a = R() * 6.283, r = h * .3 * Math.pow(1 - t, .75) * Math.min(1, t * 7 + .45) * (.55 + R() * .5), c = Math.cos(a), s = Math.sin(a), l = h * (.09 + R() * .09), w = l * .32, px = x + c * r, py = y + .05 + t * h * .93, pz = z + s * r, q = a + (R() - .5) * 1.6, cx = -Math.sin(q) * w, cz = Math.cos(q) * w, B2 = B.buf(k), o = B2.p.length / 3; B2.p.push(px - cx, py, pz - cz, px + cx, py, pz + cz, px + c * l * .35, py + l, pz + s * l * .35); for (let j = 0; j < 3; j++) { const v = .6 + R() * .4; B2.n.push(c * v, .75, s * v); } B2.u.push(0, 0, 1, 0, .5, 1); B2.i.push(o, o + 1, o + 2); }
+}

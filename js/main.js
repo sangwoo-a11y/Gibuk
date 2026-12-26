@@ -1,0 +1,137 @@
+import { THREE, Builder, solids, solid, mat, loading, tex } from './kit.js';
+import { buildHome, F, bike } from './home.js';
+import { buildInterior } from './interior.js';
+import * as WD from './world.js';
+const $ = id => document.getElementById(id), PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const touch = matchMedia('(pointer: coarse)').matches, Q = new URLSearchParams(location.search);
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NeutralToneMapping;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, .06, 14000); cam.rotation.order = 'YXZ';
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(touch ? 2048 : 4096, touch ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xbcd4f2, 0x8c7c66, 1.1), room = new THREE.PointLight(0xffe2b8, 0, 9, 1.4); const win = new THREE.PointLight(0xffc987, 0, 13, 1.3); win.position.set(-20.6, 2.3, 1.2); scene.add(hemi, room, win); scene.fog = new THREE.Fog(0xb8cde0, 600, 9000);
+const skyM = new THREE.ShaderMaterial({ side: 1, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, st: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}', fragmentShader: `varying vec3 d;uniform vec3 top,hor,sd,sc;uniform float st;float h(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.7)))*43758.5);}
+void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.42));float s=max(dot(v,sd),0.);c+=sc*(pow(s,900.)*6.+pow(s,24.)*.16+pow(s,4.)*.08);vec3 g=floor(v*160.);if(st>0.&&h(g)>.9975&&y>.03)c+=st*smoothstep(.5,.1,length(fract(v*160.)-.5));gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), skyM); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+
+// 하늘빛 반사 (금속·유리·그늘에 자연스러운 빛)
+const pm = new THREE.PMREMGenerator(renderer), envS = new THREE.Scene(); { const g = new THREE.Mesh(new THREE.SphereGeometry(9.5, 24, 12, 0, 6.3, PI / 2, PI / 2), new THREE.MeshBasicMaterial({ color: 0x6b6252, side: 1 })); envS.add(g); envS.userData.g = g; } let envRT;
+function envUpdate(T) { envS.add(sky); envS.userData.g.material.color.set(T.g).multiplyScalar(.8); skyM.uniforms.st.value = 0; const n = pm.fromScene(envS, .03, .1, 50); scene.add(sky); skyM.uniforms.st.value = T.star || 0; scene.environment = n.texture; scene.environmentIntensity = T.ei; envRT?.dispose(); envRT = n; }
+// ── 시간대 ──
+const TIMES = [
+  { n: '아침', t: '08:10', az: 128, el: 13, s: 0xffd9a8, si: 2.6, h: 0xaec6e6, g: 0x7a6a58, hi: .95, top: 0x3f78c0, hor: 0xe6d2bd, lamp: .3, ei: .7, ex: 1.05 },
+  { n: '낮', t: '13:50', az: 207, el: 30, s: 0xfff3e0, si: 4.3, h: 0xd5dfee, g: 0x94836c, hi: 1.25, top: 0x052a74, hor: 0x74a8de, lamp: 0, ei: .5, ex: 1.05 },
+  { n: '노을', t: '17:05', az: 238, el: 5, s: 0xff9a55, si: 2.4, h: 0x9da5cc, g: 0x6d5648, hi: .75, top: 0x34508f, hor: 0xf2a56e, lamp: 1, ei: .6, ex: 1.15 },
+  { n: '밤', t: '21:30', az: 150, el: 48, s: 0x9db8ff, si: .9, h: 0x6d82b5, g: 0x35323a, hi: 1.0, top: 0x050a18, hor: 0x18233c, lamp: 1, ei: 1, ex: 1.4, star: 1 }];
+let ti = 1, sunDir = new THREE.Vector3(), indoorK = 0;
+function setTime(i) {
+  ti = i; const T = TIMES[i], a = T.az * PI / 180, e = T.el * PI / 180; sunDir.set(Math.cos(a - 110 * PI / 180) * Math.cos(e), Math.sin(e), -Math.cos(a - 20 * PI / 180) * Math.cos(e));
+  sun.color.set(T.s); sun.intensity = T.si; hemi.color.set(T.h); hemi.groundColor.set(T.g); hemi.intensity = T.hi; const u = skyM.uniforms; u.top.value.set(T.top); u.hor.value.set(T.hor); u.sd.value.copy(sunDir); u.sc.value.set(T.s); if (T.star) u.sc.value.multiplyScalar(.25); scene.fog.color.set(T.hor).multiplyScalar(i === 1 ? .8 : 1); envUpdate(T);
+  mat('lamp').emissiveIntensity = .25 + T.lamp * 1.8; mat('tube').emissiveIntensity = .5 + T.lamp; $('time').textContent = `${T.n} ${T.t}`; shadowAt.set(1e9, 0, 0);
+}
+const shadowAt = new THREE.Vector3(1e9, 0, 0);
+
+// ── 문 ──
+const doorList = [], doors = {
+  add({ x, z, w, h, y, dir, side, kind, label, open = 0 }) {
+    const g = new THREE.Group(); g.position.set(x, y, z); if (dir === 'z') g.rotation.y = -PI / 2; // 로컬 +x가 문 폭 방향
+    const face = { door: 'door', edoor: 'edoor', vdoor: 'vdoor', wdoor: 'wdoor', alu: null }[kind], side0 = mat(kind === 'edoor' ? 'grey' : kind === 'alu' ? 'ladder' : 'wood'), fm = face ? mat('@' + face) : side0, leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, .045), [side0, side0, side0, side0, fm, fm]);
+    leaf.position.set(w / 2, h / 2, 0); leaf.castShadow = leaf.receiveShadow = true; g.add(leaf); if (kind === 'alu') { const gl = new THREE.Mesh(new THREE.BoxGeometry(w - .16, h * .5, .05), mat('frost')); gl.position.set(w / 2, h * .68, 0); g.add(gl); }
+    const pivot = new THREE.Group(); pivot.add(g); scene.add(pivot); const base = g.rotation.y;
+    const s = dir === 'x' ? solid(x, y, z - .04, x + w, y + h, z + .04) : solid(x - .04, y, z, x + .04, y + h, z + w);
+    doorList.push({ g, base, side, s, label, k: open, t: open ? 1 : 0, first: open, cx: dir === 'x' ? x + w / 2 : x, cz: dir === 'z' ? z + w / 2 : z, y, set() { g.rotation.y = base + this.side * this.k * 1.62; s.on = this.k < .3; } }); doorList.at(-1).set(); if (open) doorList.at(-1).t = open;
+  },
+  // 거실-부엌 유리 미닫이: 왼쪽 두 짝은 그대로, 오른쪽이 밀림
+  glass() {
+    const z0 = .35, z1 = 2.85, y1 = 2.42, h = y1 - F, w = z1 - z0; const mk = (u0, u1, x) => { const n = u1 - u0, e = new THREE.Group(); for (const r of [1, -1]) { const g = new THREE.PlaneGeometry(w * n, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, u0 + uv.getX(i) * n); const m = new THREE.Mesh(g, mat('@glassdoor')); m.rotation.y = r * PI / 2; m.position.x = r * .02; e.add(m); } e.position.set(x, F + h / 2, z1 - w * (u0 + u1) / 2); scene.add(e); return e; };
+    mk(.5, 1, -26.05); solid(-26.07, F, z0, -26.03, y1, z0 + w / 2); const g = mk(0, .5, -25.99), s = solid(-26.01, F, z0 + w / 2, -25.97, y1, z1), oz = g.position.z;
+    doorList.push({ g, s, label: '부엌 미닫이문', k: 0, t: 0, cx: -26, cz: 1.9, y: F, set() { g.position.z = oz - this.k * w / 2; s.on = this.k < .4; } }); doorList.at(-1).set();
+  } };
+
+// ── 충돌 ──
+const hash = new Map(), CS = 4;
+function indexSolids() { hash.clear(); for (const s of solids) for (let i = Math.floor(s.x0 / CS); i <= Math.floor(s.x1 / CS); i++) for (let j = Math.floor(s.z0 / CS); j <= Math.floor(s.z1 / CS); j++) { const k = i * 100003 + j; (hash.get(k) || hash.set(k, []).get(k)).push(s); } }
+function near(x, z, r, out = new Set()) { for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (const s of hash.get(i * 100003 + j) || []) if (s.on) out.add(s); return out; }
+const RAD = .24, STEP = .37, TALL = 1.68;
+function ground(x, z, y) { let g = WD.H(x, z); for (const s of near(x, z, .12)) if (s.y1 <= y + STEP && s.y1 > g && x > s.x0 - .12 && x < s.x1 + .12 && z > s.z0 - .12 && z < s.z1 + .12) g = s.y1; return g; }
+function push(p) { for (let n = 0; n < 3; n++) { let hit = false; for (const s of near(p.x, p.z, RAD)) { if (s.y1 <= p.y + STEP || s.y0 >= p.y + TALL) continue; const cx = clamp(p.x, s.x0, s.x1), cz = clamp(p.z, s.z0, s.z1); let dx = p.x - cx, dz = p.z - cz; const d = Math.hypot(dx, dz); if (d >= RAD) continue; hit = true; if (d > 1e-5) { p.x = cx + dx / d * RAD; p.z = cz + dz / d * RAD; } else { const o = [p.x - s.x0, s.x1 - p.x, p.z - s.z0, s.z1 - p.z], m = Math.min(...o), i = o.indexOf(m); if (i === 0) p.x = s.x0 - RAD; else if (i === 1) p.x = s.x1 + RAD; else if (i === 2) p.z = s.z0 - RAD; else p.z = s.z1 + RAD; } } if (!hit) break; } }
+
+// ── 장소 ──
+const SPOTS = [['대문 앞', 8.5, .4, PI / 2], ['마당', -9.5, -.6, PI / 2], ['거실', -22.5, 1.0, PI / 2, F], ['부엌', -28.6, 1.6, 0, F], ['동쪽 방', -23.6, -3.4, .1, F], ['큰방', -24.6, 5.6, PI, F], ['옥상', -29.5, 2.6, -1.9, 3.35], ['장독대', -25.5, -6.6, 0], ['뒤란·논', -34.4, 6, PI / 2], ['버스정류장', 99.5, 84, PI], ['불원사', 248, -98, 0], ['모송정', 370, 22, 0]];
+const P = { x: 8.5, y: 0, z: .4, vy: 0, yaw: PI / 2, pitch: -.02, third: false, bike: false, walk: 0, sp: 0 };
+function go(i) { const [, x, z, yaw, y] = SPOTS[i]; Object.assign(P, { x, z, yaw, pitch: -.03, vy: 0, bike: false }); P.y = y ?? ground(x, z, WD.H(x, z) + .1); push(P); shadowAt.set(1e9, 0, 0); }
+
+// ── 3인칭 아바타 ──
+const av = new THREE.Group(), legs = [], arms = [];
+{ const M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), add = (g, m, x, y, z, p = av) => { const e = new THREE.Mesh(g, m); e.position.set(x, y, z); e.castShadow = true; p.add(e); return e; }, coat = M(0xeeeae2), skin = M(0xe7bc9b), hair = M(0x17130f, .5), dark = M(0x22252c);
+  for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * .1, .82, 0); add(new THREE.CapsuleGeometry(.075, .6, 4, 10), dark, 0, -.38, 0, l); add(new THREE.BoxGeometry(.11, .09, .26), M(0xf4f4f4), 0, -.78, -.04, l); av.add(l); legs.push(l); const a = new THREE.Group(); a.position.set(s * .25, 1.36, 0); add(new THREE.CapsuleGeometry(.07, .46, 4, 10), coat, s * .03, -.27, 0, a); add(new THREE.SphereGeometry(.05, 10, 8), skin, s * .04, -.6, 0, a); av.add(a); arms.push(a); }
+  add(new THREE.LatheGeometry([[0, .5], [.25, .5], [.262, .56], [.24, .68], [.252, .74], [.23, .88], [.242, .94], [.218, 1.06], [.228, 1.12], [.21, 1.24], [.215, 1.32], [.17, 1.43], [.09, 1.5], [0, 1.52]].map(p => new THREE.Vector2(...p)), 24), coat, 0, 0, 0).scale.set(1, 1, .74); add(new THREE.CylinderGeometry(.09, .1, .12, 14), coat, 0, 1.5, 0); add(new THREE.SphereGeometry(.115, 20, 16), skin, 0, 1.64, 0).scale.set(.93, 1.12, 1); const h = add(new THREE.SphereGeometry(.13, 20, 14, 0, 6.29, 0, 1.75), hair, 0, 1.665, .014); h.rotation.x = .28; for (const s of [-1, 1]) { const r = add(new THREE.TorusGeometry(.031, .004, 6, 18), hair, s * .04, 1.645, -.112); } scene.add(av); }
+let bikeG, bikeAt = { x: 1.9, z: 2.2, yaw: .2 };
+
+// ── 입력 ──
+const keys = {}; let joy = null, look = null, drag = false, jv = [0, 0], started = false, menu = false;
+addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = 1; if (!started) return; if (e.code === 'KeyE') act(); if (e.code === 'KeyV') view(); if (e.code === 'KeyT') setTime((ti + 1) % 4); if (e.code === 'KeyM') places(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+const cv = $('c'), turn = (dx, dy, k) => { P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.45, 1.45); };
+cv.addEventListener('pointerdown', e => { if (!started) return; if (e.pointerType === 'mouse') { drag = [e.clientX, e.clientY]; try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch { } } else { try { cv.setPointerCapture(e.pointerId); } catch { } if (e.clientX < innerWidth * .45 && !joy) { joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('joy').style.cssText = `display:block;left:${e.clientX - 56}px;top:${e.clientY - 56}px`; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
+addEventListener('pointermove', e => { if (document.pointerLockElement === cv) return turn(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160), .0022); if (drag && e.pointerType === 'mouse') { turn(e.clientX - drag[0], e.clientY - drag[1], .0045); drag = [e.clientX, e.clientY]; } if (joy?.id === e.pointerId) { let x = (e.clientX - joy.x) / 48, y = (e.clientY - joy.y) / 48; const l = Math.max(1, Math.hypot(x, y)); jv = [x / l, y / l]; $('nub').style.transform = `translate(${jv[0] * 40}px,${jv[1] * 40}px)`; } if (look?.id === e.pointerId) { turn(e.clientX - look.x, e.clientY - look.y, .006); look.x = e.clientX; look.y = e.clientY; } });
+const up = e => { drag = false; if (joy?.id === e.pointerId) { joy = null; jv = [0, 0]; $('joy').style.display = 'none'; $('nub').style.transform = ''; } if (look?.id === e.pointerId) look = null; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+const view = () => { P.third = !P.third; $('view').textContent = P.third ? '3인칭' : '1인칭'; };
+function target() { if (P.bike) return { label: '자전거에서 내리기', bike: 1 }; let b = null, bd = 1.9; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); for (const d of doorList) { if (Math.abs(d.y - P.y) > 1) continue; const dx = d.cx - P.x, dz = d.cz - P.z, l = Math.hypot(dx, dz); if (l < bd && (l < .8 || (dx * fx + dz * fz) / l > .35)) { bd = l; b = d; } } if (!b && Math.hypot(bikeAt.x - P.x, bikeAt.z - P.z) < 1.9 && Math.abs(WD.H(bikeAt.x, bikeAt.z) - P.y) < 1) return { label: '자전거 타기', bike: 1 }; return b; }
+let tgt = null; function act() { const t = target(); if (!t) return; if (t.bike) { if (P.bike) { bikeAt = { x: P.x, z: P.z, yaw: P.yaw + PI / 2 }; P.bike = false; const q = { x: P.x + Math.cos(P.yaw) * .7, y: P.y, z: P.z - Math.sin(P.yaw) * .7 }; push(q); P.x = q.x; P.z = q.z; } else { P.bike = true; P.x = bikeAt.x; P.z = bikeAt.z; } } else t.t = t.t > .3 ? 0 : 1; }
+function places() { menu = !menu; $('places').hidden = !menu; $('go').setAttribute('aria-expanded', menu); if (menu) document.exitPointerLock?.(); }
+SPOTS.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { go(i); if (menu) places(); }; $('places').append(b); });
+$('go').onclick = places; $('time').onclick = () => setTime((ti + 1) % 4); $('view').onclick = view; $('act').onclick = act; let running = false; $('run').onclick = () => { running = !running; $('run').setAttribute('aria-pressed', running); };
+
+// ── 지도 (북쪽이 위) ──
+const mc = $('map'), mx = mc.getContext('2d'); let mapC; const NX = -.342, NZ = -.94, EX = .94, EZ = -.342, MS = .62, MH = 900; const toM = (x, z) => [(x * EX + z * EZ + MH) * MS, (MH - (x * NX + z * NZ)) * MS];
+function drawMap() { mapC = document.createElement('canvas'); mapC.width = mapC.height = MH * 2 * MS; const c = mapC.getContext('2d'); c.fillStyle = '#e7e0cf'; c.fillRect(0, 0, 2e3, 2e3); c.fillStyle = '#b9c5a0'; for (let i = 0; i < mapC.width; i += 8) for (let j = 0; j < mapC.width; j += 8) { const e = i / MS - MH, n = MH - j / MS, x = e * EX + n * NX, z = e * EZ + n * NZ, s = Math.hypot(WD.H(x + 14, z) - WD.H(x - 14, z), WD.H(x, z + 14) - WD.H(x, z - 14)) / 28; if (s > .18) c.fillRect(i, j, 8, 8); }
+  const path = (p, f) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](...toM(p[i], p[i + 1])); f ? c.fill() : c.stroke(); }; c.lineJoin = c.lineCap = 'round'; c.fillStyle = c.strokeStyle = '#7fb0c4'; c.lineWidth = 3; for (const [k, , p] of WD.water()) path(p, k); for (const [k, , p] of WD.roads()) { c.strokeStyle = k ? '#fff' : '#e9a94b'; c.lineWidth = [6, 4, 3, 2][k]; path(p); } c.fillStyle = '#a5522f'; c.beginPath(); for (const [a, b] of [[-32, -6], [-19, -6], [-19, 9], [-32, 9]]) c.lineTo(...toM(a, b)); c.fill(); for (const h of houses) { c.fillStyle = '#b3a894'; const [a, b] = toM(...h); c.fillRect(a - 2.5, b - 2.5, 5, 5); } }
+function mini() { const s = mc.width, [a, b] = toM(P.x, P.z), z = P.bike ? 1 : 1.7; mx.fillStyle = '#b9c5a0'; mx.fillRect(0, 0, s, s); mx.save(); mx.translate(s / 2, s / 2); mx.scale(z, z); mx.drawImage(mapC, -a, -b); mx.restore(); mx.save(); mx.translate(s / 2, s / 2); mx.rotate(Math.atan2(-Math.sin(P.yaw) * EX - Math.cos(P.yaw) * EZ, -Math.sin(P.yaw) * NX - Math.cos(P.yaw) * NZ)); mx.fillStyle = '#1d4f8f'; mx.strokeStyle = '#fff'; mx.lineWidth = 2.5; mx.beginPath(); mx.moveTo(0, -13); mx.lineTo(9, 10); mx.lineTo(0, 5); mx.lineTo(-9, 10); mx.closePath(); mx.fill(); mx.stroke(); mx.restore(); mx.fillStyle = '#26323a'; mx.font = '700 18px sans-serif'; mx.textAlign = 'center'; mx.fillText('N', s / 2, 20); }
+function where() { const { x, y, z } = P; if (y > 3 && x < -20 && x > -33 && z > -7 && z < 10) return '옥상'; if (y > .5 && x > -31.9 && x < -18.6 && z > -6 && z < 9) { if (x > -21) return z < -1.2 ? '현관 앞' : '온실'; if (z < -2.95 && x > -24.8) return '동쪽 방'; if (z < -2.95 && x > -28.65) return '북쪽 방'; if (x < -28.6 && z < -1.2) return '욕실'; if (z < -1.2) return x > -23.6 ? '현관' : '복도'; if (z > 3.65) return x < -29.1 ? '다용도실' : '큰방'; return x < -26 ? '부엌' : '거실'; } if (x > -35 && x < 0 && z > -9 && z < 10.6) { if (z > 5 && x > -17.2 && x < -9.2) return x > -12.7 ? '창고방' : '곡식창고'; if (x < -31.8) return '뒤란'; return '마당'; } if (Math.hypot(x, z) < 45) return '집 앞'; if (Math.hypot(x - 248, z + 105) < 35) return '불원사'; if (Math.hypot(x - 106, z - 92) < 25) return '대곡2리 정류장'; if (Math.hypot(x - 370, z - 10) < 30) return '모송정'; return '기북면'; }
+
+// ── 루프 ──
+let homeG, inG, houses = [], T0 = 0, fc = 0, ft = 0, pr = 1; const camP = new THREE.Vector3(); let eye = 1.6;
+function size() { pr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75, pr || 9); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 82 : 70; cam.updateProjectionMatrix(); }
+addEventListener('resize', size);
+function step(dt) {
+  let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - jv[1], r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + jv[0]; const l = Math.hypot(f, r); if (l > 1) { f /= l; r /= l; }
+  const run = keys.ShiftLeft || keys.ShiftRight || running, v = P.bike ? (run ? 13 : 7.5) : (run ? 5.4 : 2.4), k = 1 - Math.exp(-dt * (P.bike ? 2.2 : 11)), vx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) * v, vz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) * v; P.vx = (P.vx || 0) + (vx - (P.vx || 0)) * k; P.vz = (P.vz || 0) + (vz - (P.vz || 0)) * k;
+  const n = Math.max(1, Math.ceil(Math.hypot(P.vx, P.vz) * dt / .12)); for (let i = 0; i < n; i++) { const ox = P.x, oz = P.z; P.x = clamp(P.x + P.vx * dt / n, -8000, 8000); P.z = clamp(P.z + P.vz * dt / n, -8000, 8000); push(P); const g = ground(P.x, P.z, P.y); if (P.vy <= 0 && P.y - g < .42 && P.y >= g - .5) { P.y = g; P.vy = 0; P.on = true; } else if (g > P.y) { P.y = g; P.vy = 0; P.on = true; } else P.on = false; P.d = Math.hypot(P.x - ox, P.z - oz) * n / dt; }
+  if (P.on && keys.Space && !P.bike) { P.vy = 4.3; P.on = false; P.y += .43; } if (!P.on) { P.vy -= 10.5 * dt; P.y += P.vy * dt; const g = ground(P.x, P.z, P.y); if (P.y < g) { P.y = g; P.vy = 0; P.on = true; } }
+  P.sp += ((P.d || 0) - P.sp) * Math.min(1, dt * 9); P.walk += P.sp * dt * (run ? 2.3 : 3.1);
+  for (const d of doorList) if (Math.abs(d.k - d.t) > .001) { const o = d.k; d.k += clamp(d.t - d.k, -dt * 2.2, dt * 2.2); d.set(); if (Math.abs(d.k - d.t) < .001 || (o * 6 | 0) !== (d.k * 6 | 0)) renderer.shadowMap.needsUpdate = true; }
+}
+const nearHome = () => Math.hypot(P.x + 16, P.z) < 60;
+function frame(dt) {
+  const inside = P.y > .5 && P.y < 2.5 && P.x > -31.9 && P.x < -18.6 && P.z > -6 && P.z < 9; indoorK += ((inside ? 1 : 0) - indoorK) * Math.min(1, dt * 3); const T = TIMES[ti];
+  renderer.toneMappingExposure = T.ex * (1 + indoorK * .32); hemi.intensity = T.hi * (1 + indoorK * .2); win.intensity = 0; if (inside) { const w = where(), L = { 거실: [-23.5, 1.2], 온실: [-23.5, 1.2], 부엌: [-29.2, 1.1], 큰방: [-24.2, 6.3], '동쪽 방': [-23, -4.4], '북쪽 방': [-26.8, -4.5], 욕실: [-30, -2.8], 다용도실: [-30.5, 5], 현관: [-22.4, -2], 복도: [-25.5, -2] }[w] || [-23.5, 1.2]; room.position.set(L[0], 2.55, L[1]); room.intensity = (2.2 + T.lamp * 9); room.color.set(T.lamp ? 0xffdfb4 : 0xf6f7ff); scene.environmentIntensity = T.ei * .45; } else { scene.environmentIntensity = T.ei; win.intensity = T.lamp * 14; room.position.set(P.x > -10 ? 0 : -14.6, 2.4, P.x > -10 ? 3 : 4); room.intensity = T.lamp * 8; }
+  const bob = P.on && !P.third ? Math.sin(P.walk * 2) * .022 * Math.min(1, P.sp / 2.4) * (P.bike ? 0 : 1) : 0; eye += ((P.y + (P.bike ? 1.62 : 1.58)) - eye) * Math.min(1, dt * 16); if (Math.abs(eye - P.y - 1.58) > 1.2) eye = P.y + 1.58; const cy = eye + bob;
+  cam.rotation.set(P.pitch, P.yaw, 0);
+  if (P.third) { const dx = Math.sin(P.yaw) * Math.cos(P.pitch), dz = Math.cos(P.yaw) * Math.cos(P.pitch), dy = -Math.sin(P.pitch); let D = P.bike ? 4.4 : 3; for (let s = .3; s <= D; s += .12) { const x = P.x + dx * s, y = cy + .15 + dy * s, z = P.z + dz * s; let hit = y < WD.H(x, z) + .15; if (!hit) for (const o of near(x, z, .15)) if (x > o.x0 - .15 && x < o.x1 + .15 && z > o.z0 - .15 && z < o.z1 + .15 && y > o.y0 - .1 && y < o.y1 + .1) { hit = true; break; } if (hit) { D = Math.max(.35, s - .15); break; } } cam.position.set(P.x + dx * D, cy + .15 + dy * D, P.z + dz * D); } else cam.position.set(P.x, cy, P.z);
+  av.visible = P.third; if (P.third) { av.position.set(P.x, P.y + (P.bike ? .12 : 0), P.z); if (P.sp > .3) { const a = P.bike ? P.yaw : Math.atan2(-P.vx, -P.vz); av.rotation.y += Math.atan2(Math.sin(a - av.rotation.y), Math.cos(a - av.rotation.y)) * Math.min(1, dt * 10); } const s = Math.min(1, P.sp / 3) * .65; legs.forEach((l, i) => l.rotation.x = P.bike ? .75 + Math.sin(P.walk * .8 + i * PI) * .35 : Math.sin(P.walk + i * PI) * s); arms.forEach((l, i) => l.rotation.x = P.bike ? 1.15 : -Math.sin(P.walk + i * PI) * s * .8); }
+  bikeG.visible = true; if (P.bike) { bikeG.position.set(P.x, P.y, P.z); bikeG.rotation.y = P.yaw + PI / 2; } else { bikeG.position.set(bikeAt.x, ground(bikeAt.x, bikeAt.z, WD.H(bikeAt.x, bikeAt.z)), bikeAt.z); bikeG.rotation.y = bikeAt.yaw; }
+  const q = Math.hypot(P.x - shadowAt.x, P.z - shadowAt.z); if (q > 4 || (P.third || P.bike) && P.sp > .1 && fc % 2 === 0) { if (q > 4) { shadowAt.set(P.x, P.y, P.z); sun.target.position.copy(shadowAt); sun.position.copy(shadowAt).addScaledVector(sunDir, 80); sun.target.updateMatrixWorld(); } renderer.shadowMap.needsUpdate = true; }
+  inG.visible = nearHome(); renderer.render(scene, cam);
+}
+function hud() { tgt = target(); $('act').hidden = !tgt; if (tgt) $('act').textContent = (touch ? '' : 'E  ') + (tgt.bike ? tgt.label : `${tgt.label} ${tgt.t > .3 ? '닫기' : '열기'}`); $('where').textContent = where(); mini(); }
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - T0) / 1000 || .016); T0 = t; if (started) step(dt); fc++; ft += dt; frame(dt); if (fc % 6 === 0) hud(); if (fc === 90 && !Q.has('shot')) { if (ft / 90 > .03 && pr > .8) { pr *= .75; size(); } fc = 0; ft = 0; } }
+
+// ── 시작 ──
+const bar = (p, m) => { $('bar').style.width = p + '%'; if (m) $('msg').textContent = m; }, wait = () => new Promise(r => setTimeout(r, 15));
+async function boot() {
+  bar(5, '지형을 불러오는 중'); const res = await fetch('data/world.json'); if (!res.ok) throw new Error('지도 자료를 불러오지 못했습니다'); WD.initWorld(await res.json()); await wait();
+  WD.buildTerrain(scene); WD.buildRoads(scene); bar(25, '집을 짓는 중'); await wait();
+  homeG = new THREE.Group(); inG = new THREE.Group(); scene.add(homeG, inG); let B = new Builder('home'); buildHome(B, doors); WD.buildCar(B, -14.6, 1.0); B.build(homeG); bar(45, '방을 꾸미는 중'); await wait(); B = new Builder('in'); buildInterior(B, doors); doors.glass(); B.build(inG);
+  bar(60, '마을을 만드는 중'); await wait(); houses = WD.buildVillage(scene); WD.buildNear(scene); await wait(); WD.buildNature(scene, houses); B = new Builder('bike'); bike(B, 0, 0, 0, 'navy'); bikeG = B.build(scene); indexSolids(); drawMap(); setTime(1); size(); go(0);
+  try { const s = JSON.parse(localStorage.getItem('gibuk') || 'null'); if (s && !Q.has('shot') && Number.isFinite(s.x + s.y + s.z + s.yaw)) { Object.assign(P, { x: s.x, y: s.y, z: s.z, yaw: s.yaw }); setTime(s.ti | 0); } } catch { }
+  if (loading.itemsLoaded < loading.itemsTotal) await new Promise(r => { loading.onProgress = (_, a, b) => bar(70 + 28 * a / b, '사진 재질을 입히는 중'); loading.onLoad = r; loading.onError = u => console.warn('재질 실패', u); setTimeout(r, 25000); });
+  bar(100, '준비됐습니다'); T0 = performance.now(); requestAnimationFrame(loop); $('start').disabled = false; $('start').textContent = '집으로 들어가기'; const hot = window.claude?.hot; hot?.snapshot?.(() => ({ on: started, x: P.x, y: P.y, z: P.z, yaw: P.yaw, ti })); hot?.ready?.(d => { if (d?.on) { Object.assign(P, { x: d.x, y: d.y, z: d.z, yaw: d.yaw }); setTime(d.ti | 0); started = true; $('intro').hidden = true; $('hud').hidden = false; } });
+  $('start').onclick = () => { started = true; $('intro').hidden = true; $('hud').hidden = false; if (!touch) { try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch { } } setTimeout(() => $('help').classList.add('fade'), 9000); };
+  setInterval(() => { if (started) try { localStorage.setItem('gibuk', JSON.stringify({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, ti })); } catch { } }, 3000);
+  window.G = { P, cam, scene, renderer, go, setTime, step, frame, keys, ground, doorList, SPOTS, act, where, view, get houses() { return houses; } };
+}
+boot().catch(e => { console.error(e); $('msg').textContent = '불러오지 못했습니다: ' + e.message + ' — 새로고침해 주세요.'; });
