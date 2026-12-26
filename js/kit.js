@@ -36,7 +36,7 @@ const DEF = {
   rust: [0, 1, 1, 0x7c8078, .8], blueTin: [0, 1, 1, 0x3f7fc4, .55], blueRoof: [0, 1, 1, 0x3b73b4, .45], greyTin: [0, 1, 1, 0x9aa09b, .5], oliveTin: [0, 1, 1, 0x6e7550, .6],
   skyTin: [0, 1, 1, 0x7db4dd, .55], siding: [0, 1, 1, 0xeeebe0, .7], brownSide: [0, 1, 1, 0x3c2a24, .75], tanSide: [0, 1, 1, 0xb67a4c, .75], orangeTin: [0, 1, 1, 0xd9824f, .55], templeY: [0, 1, 1, 0xdcb95c, .85], mint2: [0, 1, 1, 0x5fae78, .6], thatch: [0, 1, 1, 0x8a7a62, .95], tileDark: [0, 1, 1, 0x55443f, .6], bump2: [0, 1, 1, 0xcdb690, .9], orangeWall: [0, 1, 1, 0xe9c193, .9],
   tileRoof: [0, 1, 1, 0x8a4a34, .5], tileRoofO: [0, 1, 1, 0xb25a37, .7], tealRoof: [0, 1, 1, 0x2b8f94, .5], blackTile: [0, 1, 1, 0x34363a, .6], stoneWall: ['litter', .9, .9, 0xe6e4de, 1], net: [0, 1, 1, 0x3c78c8, .9, { transparent: true, opacity: .42, side: 2, depthWrite: false }], shade: [0, 1, 1, 0x1f4a36, .95, { side: 2 }], bank: ['stubble', 5, 5, 0xc9c39a, 1], slate: [0, 1, 1, 0x5d5c5b, .9], greenTin: [0, 1, 1, 0x2d7a5a, .55],
-  yellow: [0, 1, 1, 0xf0b41c, .55], orange: [0, 1, 1, 0xdd5a26, .55], red: [0, 1, 1, 0xb92e2a, .55], pink: [0, 1, 1, 0xe08ea4, .85], blue: [0, 1, 1, 0x1f55b8, .55], sky: [0, 1, 1, 0x9fd0e2, .85], purple: [0, 1, 1, 0x5a3364, .85],
+  yellow: [0, 1, 1, 0xf0b41c, .55], orange: [0, 1, 1, 0xdd5a26, .55], red: [0, 1, 1, 0xb92e2a, .55], pink: [0, 1, 1, 0xe08ea4, .85], magenta: [0, 1, 1, 0xb5157f, .6], blue: [0, 1, 1, 0x1f55b8, .55], sky: [0, 1, 1, 0x9fd0e2, .85], purple: [0, 1, 1, 0x5a3364, .85],
   teal: [0, 1, 1, 0x1c7f66, .85], mint: [0, 1, 1, 0x7fb09c, .45], onggi: [0, 1, 1, 0x3c241d, .22], onggiLid: [0, 1, 1, 0x4a2f25, .3], navy: [0, 1, 1, 0x1f2f4c, .7], sack: [0, 1, 1, 0xdedbd2, .9], sackGreen: [0, 1, 1, 0xa9cfa0, .9],
   carton: [0, 1, 1, 0xb58c5f, .95], straw: [0, 1, 1, 0xb98f58, 1], stone: [0, 1, 1, 0x857d72, 1], leaf: [0, 1, 1, 0x2f6b2b, .8, { side: 2 }], leafDry: [0, 1, 1, 0x7a5a36, 1, { side: 2 }], mum: [0, 1, 1, 0xf2c616, .8], flower: [0, 1, 1, 0xdc3f36, .8],
   thuja: [0, 1, 1, 0x5a7038, 1, { side: 2 }], thujaY: [0, 1, 1, 0xb9962c, 1, { side: 2 }], herb: [0, 1, 1, 0x46502f, 1], crop: [0, 1, 1, 0x5f8a45, 1, { side: 2 }], soil: ['litter', 2.5, 2.5, 0xd0ac88, 1], pumpkin: [0, 1, 1, 0xc49a6c, .7],
@@ -48,7 +48,7 @@ const DEF = {
   floralQuilt: [0, 1, 1, 0xa8cfe0, .95], quiltP: [0, 1, 1, 0xd9a3ae, .95], quiltG: [0, 1, 1, 0x7d8a45, .95], quiltW: [0, 1, 1, 0xe5e1dc, .95], bale: [0, 1, 1, 0xf3f4f4, .45],
 };
 // 단색 재질에 얼룩·결·천 무늬를 더한다 (정적 물체라 위치가 곧 세계 좌표)
-const CLOTH = { quiltP: [0xb8475f, 0x6f8a4e, 13], floralQuilt: [0xe9edf0, 0x6d9cc0, 9], quiltW: [0xc9a4a4, 0x9fb3a0, 15], quiltG: [0xc8b56a, 0x59643a, 12], pink: 1, navy: 1, purple: 1, sack: 1, sackGreen: 1, sky: 1, teal: 1, woodRed: 1, carton: 2, straw: 1 };
+const CLOTH = { quiltP: [0xb8475f, 0x6f8a4e, 13], floralQuilt: [0xe9edf0, 0x6d9cc0, 9], quiltW: [0xc9a4a4, 0x9fb3a0, 15], quiltG: [0xc8b56a, 0x59643a, 12], pink: 1, magenta: 1, navy: 1, purple: 1, sack: 1, sackGreen: 1, sky: 1, teal: 1, woodRed: 1, carton: 2, straw: 1 };
 const GL = c => `vec3(${['r', 'g', 'b'].map(k => new THREE.Color(c)[k].toFixed(3))})`;
 function aged(m, cloth) {
   const pat = Array.isArray(cloth) ? `vec3 q=vP*${cloth[2].toFixed(1)};vec3 qi=floor(q);vec3 qf=fract(q)-.5-(vec3(n3(qi*1.7+.3),n3(qi*2.3+5.1),n3(qi*1.1+9.2))-.5)*.7;float fl=1.-smoothstep(.2,.3,length(qf)*(1.+.25*sin(atan(qf.y+qf.z,qf.x)*5.)));diffuseColor.rgb=mix(diffuseColor.rgb,h3(qi)<.55?${GL(cloth[0])}:${GL(cloth[1])},fl*.75*step(h3(qi+4.),.62));` : '';

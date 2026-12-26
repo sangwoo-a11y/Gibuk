@@ -3,9 +3,12 @@
 import { THREE } from './kit.js';
 import { play } from './sound.js';
 import * as TH from './things.js';
+import { receive } from './party.js';
 const URL_ = 'wss://ifxvjisqholvuhowacgj.supabase.co/realtime/v1/websocket', KEY = 'sb_publishable_w369PGfnJoXsEyiYm1HL-Q_FgMwOMNO'; // 웹페이지에 넣는 공개용 키
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (...v) => v.every(Number.isFinite), COL = [0x2f6fb3, 0xc4552d, 0x2f8a5b, 0x8a4fa3, 0xc99a1e, 0xb23a5e, 0x3a8f98, 0x6a6f3a];
-const MAX = 12, me = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+export const nickname = () => nick || (() => { try { return localStorage.getItem('gibukNick'); } catch { } })() || '나';
+export const say = m => toast(m);
+const MAX = 12; export const me = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 export const peers = new Map();
 let X, ws = null, topic = '', nick = '', on = false, ready = false, ref = 0, joined = 0, tries = 0, last = 0, lastS = '', beat = 0, gen = 0, synced = false, retryT = 0;
 
@@ -56,15 +59,16 @@ function got(d) {
   else if (d.t === 'hit') { const t = TH.byId[d.a]; if (t?.hit) t.hit(); }
   else if (d.t === 'door') { const o = X.doors[d.a]; if (o && num(d.b) && d.b >= 0 && d.b <= 1) { o.t = d.b; play(d.b ? 'door' : 'close', { x: o.cx, y: o.y + 1, z: o.cz }); } }
   else if (d.t === 'note' && Number.isInteger(d.a) && d.a >= 48 && d.a <= 90) play('note', TH.PIANO, d.a);
+  else if (d.t === 'yut') receive(d.a);
   else if (d.t === 'horn') play('horn', { x: q.x, y: q.y + 1, z: q.z });
   else if (d.t === 'take') { const it = item(d.a); if (it) { if (it.by === 'me') { if (d.f > me) return; TH.hold.it = null; it.by = null; } for (const o of TH.items) if (o.by === d.f && o !== it) o.by = null; it.by = null; TH.take(it, d.f, false); } }
   else if (d.t === 'drop' && near(d.b) && d.b.length === 6) { const it = item(d.a), [x, y, z, a, b, c] = d.b; if (it && it.by !== 'me') TH.drop(it, { x, y, z }, { x: clamp(a, -40, 40), y: clamp(b, -40, 40), z: clamp(c, -40, 40) }, false); }
   else if (d.t === 'rest' && near(d.b) && d.b.length === 3) { const it = item(d.a); if (it && !it.by) TH.place(it, ...d.b); }
-  else if (d.t === 's' && d.to === me && !synced && d.d) { synced = true; const S = d.d; for (const t of TH.things) if (!t.item && !t.hit && !t.open || t.id?.startsWith('light:')) setState(t.id, S.s?.[t.id] ?? (t.id.startsWith('light:') ? -1 : 0), true); if (Array.isArray(S.i)) for (const e of S.i.slice(0, 60)) { const it = item(e?.[0]); if (it && !it.by && near(e.slice(1)) && e.length === 4) TH.place(it, e[1], e[2], e[3]); } if (Array.isArray(S.d)) X.doors.forEach((o, i) => { if (num(S.d[i]) && S.d[i] >= 0 && S.d[i] <= 1) o.t = S.d[i]; }); if (Array.isArray(S.h)) for (const e of S.h) { const it = item(e?.[0]); if (it && peers.has(e[1])) TH.take(it, e[1], false); } if (near(S.c) && S.c.length === 4 && !X.P.car) X.setCar(...S.c); if (near(S.b) && S.b.length === 3 && !X.P.bike) X.setBike(...S.b); }
+  else if (d.t === 's' && d.to === me && !synced && d.d) { synced = true; const S = d.d; for (const t of TH.things) if (!t.item && !t.hit && (!t.open || t.sync)) setState(t.id, S.s?.[t.id] ?? (t.id.startsWith('light:') ? -1 : 0), true); for (const k in TH.extra) TH.extra[k].set(S[k]); if (Array.isArray(S.i)) for (const e of S.i.slice(0, 60)) { const it = item(e?.[0]); if (it && !it.by && near(e.slice(1)) && e.length === 4) TH.place(it, e[1], e[2], e[3]); } if (Array.isArray(S.d)) X.doors.forEach((o, i) => { if (num(S.d[i]) && S.d[i] >= 0 && S.d[i] <= 1) o.t = S.d[i]; }); if (Array.isArray(S.h)) for (const e of S.h) { const it = item(e?.[0]); if (it && peers.has(e[1])) TH.take(it, e[1], false); } if (near(S.c) && S.c.length === 4 && !X.P.car) X.setCar(...S.c); if (near(S.b) && S.b.length === 3 && !X.P.bike) X.setBike(...S.b); }
 }
 const item = id => TH.items.find(i => i.id === id);
-function setState(id, v, quiet) { const t = TH.byId[id]; if (!t || t.hit || id === 'piano' || !Number.isInteger(v) || v < (id.startsWith('light:') ? -1 : 0) || v >= (t.n || 2)) return; if (t.s !== v) TH.apply(id, v, quiet); }
-const full = () => ({ ...TH.snapshot(), d: X.doors.map(o => r3(o.t)), h: TH.items.filter(i => i.by).map(i => [i.id, i.by === 'me' ? me : i.by]), c: [X.car.x, X.car.y, X.car.z, X.car.yaw].map(r3), b: (b => [b.x, b.z, b.yaw].map(r3))(X.bike()) });
+function setState(id, v, quiet) { const t = TH.byId[id]; if (!t || t.hit || t.open && !t.sync || !Number.isInteger(v) || v < (id.startsWith('light:') ? -1 : 0) || v >= (t.n || 2)) return; if (t.s !== v) TH.apply(id, v, quiet); }
+const full = () => ({ ...TH.snapshot(), ...Object.fromEntries(Object.entries(TH.extra).map(([k, e]) => [k, e.get()])), d: X.doors.map(o => r3(o.t)), h: TH.items.filter(i => i.by).map(i => [i.id, i.by === 'me' ? me : i.by]), c: [X.car.x, X.car.y, X.car.z, X.car.yaw].map(r3), b: (b => [b.x, b.z, b.yaw].map(r3))(X.bike()) });
 
 // ── 보내기: 무료 한도(1초 100건)를 넘지 않게 사람이 많을수록 뜸하게 ──
 function pump() {

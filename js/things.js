@@ -12,12 +12,13 @@ export const hold = { it: null };
 export let onChange = () => {}; export const setHook = f => { onChange = f; };
 let X; // { scene, inG, P, cam, near, push, dirty }
 
-function add(t) { t.s ??= 0; t.k = t.s; t.r ??= .15; byId[t.id] = t; things.push(t); return t; }
+export let extra = {}; export const setExtra = e => { extra = e; }; // 늦게 온 사람에게 함께 보낼 것
+export function add(t) { t.s ??= 0; t.k = t.s; t.r ??= .15; byId[t.id] = t; things.push(t); return t; }
 export function apply(id, s, quiet = false) { const t = byId[id]; if (!t) return; const o = t.s; t.s = s; t.set?.(s, o, quiet); if (!quiet) X.dirty(); }
 export function use(t) { if (t.item) return take(t.item); if (t.open) return t.open(); if (t.hit) { t.hit(); return onChange('hit', t.id); } const n = (t.s + 1) % (t.n || 2); apply(t.id, n); onChange('set', t.id, n); }
 export const label = t => t.item ? `${t.item.name} 들기` : t.verb ? t.verb(t.s) : `${t.label} ${t.s ? '끄기' : '켜기'}`;
 
-function grp(make, parent = X.inG, cast = true) { const B = new Builder('thing'); make(B); return B.build(parent, { cast }); }
+export function grp(make, parent = X.inG, cast = true) { const B = new Builder('thing'); make(B); return B.build(parent, { cast }); }
 // 앞면 가운데(cx,cy,cz)를 바라볼 때 왼쪽 a 에서 오른쪽 b 까지의 문짝. hinge: 'l'|'r'. pic: 사진 이름과 u 범위
 function leaf({ cx, cy, cz, face, a, b, h, hinge, k, pic, t = .035, deco }) {
   const ry = FACE[face], g = new THREE.Group(), u = hinge === 'l' ? a : b, w = b - a, d = hinge === 'l' ? 1 : -1; g.position.set(cx + Math.cos(ry) * u, cy, cz - Math.sin(ry) * u); g.rotation.y = ry;
@@ -31,7 +32,7 @@ function swing(o, leaves) { const t = add({ ...o, verb: s => `${o.label} ${s ? '
 const LIT = {}; const roomOf = w => ({ 온실: '거실', 복도: '현관' })[w] || w;
 export const lightOn = (w, lamp) => { const s = LIT[roomOf(w)]?.s; return s == null || s < 0 ? lamp > .5 : !!s; };
 let lampNow = 0; export function lamps(lamp) { lampNow = lamp; for (const n in LIT) { const on = lightOn(n, lamp); for (const q of ['lamp', 'tube']) mat(q + '#' + n).emissiveIntensity = on ? (q === 'lamp' ? .5 + 1.6 * Math.max(lamp, .6) : 1.5) : .06; } }
-function light(room, x, yy, z, name = room) { LIT[room] = add({ id: 'light:' + room, label: name + ' 불', x, y: yy, z, r: .1, s: -1, set(s, o, quiet) { lamps(lampNow); if (!quiet) play('click', this); }, verb: () => `${name} 불 ${lightOn(room, lampNow) ? '끄기' : '켜기'}` }); LIT[room].open = () => { const n = lightOn(room, lampNow) ? 0 : 1; apply('light:' + room, n); onChange('set', 'light:' + room, n); }; }
+function light(room, x, yy, z, name = room) { LIT[room] = add({ id: 'light:' + room, label: name + ' 불', x, y: yy, z, r: .1, s: -1, sync: true, set(s, o, quiet) { lamps(lampNow); if (!quiet) play('click', this); }, verb: () => `${name} 불 ${lightOn(room, lampNow) ? '끄기' : '켜기'}` }); LIT[room].open = () => { const n = lightOn(room, lampNow) ? 0 : 1; apply('light:' + room, n); onChange('set', 'light:' + room, n); }; }
 
 export function buildThings(ctx) {
   X = ctx; const zN = HS + .11, zS = LS - .01, x0 = W + .01, yb = F - .012;

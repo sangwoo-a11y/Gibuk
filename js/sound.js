@@ -18,8 +18,15 @@ export function play(name, p, a = 0) {
   else if (name === 'close') { tone(80, t, .16, .32 * v, 'sine', 50); hiss(t, .07, .22 * v, 700, 1); }
   else if (name === 'click') { hiss(t, .025, .35 * v, 2600, 2); }
   else if (name === 'hit') { tone(150, t, .09, Math.min(.35, a * .07) * v, 'sine', 70); hiss(t, .05, Math.min(.2, a * .04) * v, 900); }
+  else if (name === 'light') { hiss(t, .12, .3 * v, 3200, 1); hiss(t + .15, 1.2, .3 * v, 300, .7, 900); }
+  else if (name === 'sear') hiss(t, .9, .3 * v, 5200, .6, 3600);
+  else if (name === 'eat') for (let i = 0; i < 4; i++) hiss(t + i * .2, .08, .22 * v, 900 + i * 90, 1.6, 500);
+  else if (name === 'toss') hiss(t, .3, .1 * v, 700, .8, 1500);
+  else if (name === 'clack') for (let i = 0; i < 5; i++) { const q = t + i * .045 + Math.random() * .02; tone(760 + Math.random() * 500, q, .06, .16 * v, 'triangle'); hiss(q, .03, .16 * v, 1900, 2); }
+  else if (name === 'step') { tone(420, t, .07, .2 * v, 'triangle', 300); }
+  else if (name === 'win') [60, 64, 67, 72].forEach((n, i) => tone(440 * 2 ** ((n - 69) / 12), t + i * .14, .6, .2 * v, 'triangle'));
   else if (name === 'take') hiss(t, .09, .1 * v, 1500, .8, 800);
 }
 // 계속 나는 소리. set(크기) 로 켜고 끈다
-const HUM = { water: ['bandpass', 1900, .6, .5], fan: ['lowpass', 420, .7, .5], air: ['lowpass', 900, .5, .22], wash: ['lowpass', 210, 3, 1.3], gas: ['bandpass', 520, .8, .28], micro: ['bandpass', 120, 6, 2.4] };
-export function hum(kind, p) { let g, s; return on => { const v = on ? far(p) : 0; if (v < .01) { if (s) { s.stop(); s.disconnect(); g.disconnect(); s = g = null; } return; } if (!A || A.state !== 'running') return; const [type, f, q, k] = HUM[kind]; if (!s) { s = A.createBufferSource(); s.buffer = noiseB; s.loop = true; const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; g = A.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(0, Math.random()); } g.gain.setTargetAtTime(v * k * (kind === 'wash' ? .75 + .35 * Math.sin(performance.now() / 260) : 1), A.currentTime, .12); }; }
+const HUM = { water: ['bandpass', 1900, .6, .5], fan: ['lowpass', 420, .7, .5], air: ['lowpass', 900, .5, .22], wash: ['lowpass', 210, 3, 1.3], gas: ['bandpass', 520, .8, .28], micro: ['bandpass', 120, 6, 2.4], fire: ['bandpass', 480, .5, .4], sizzle: ['highpass', 4200, .4, .09] };
+export function hum(kind, p) { let g, s; return on => { const v = on ? far(p) : 0; if (v < .01) { if (s) { s.stop(); s.disconnect(); g.disconnect(); s = g = null; } return; } if (!A || A.state !== 'running') return; const [type, f, q, k] = HUM[kind]; if (!s) { s = A.createBufferSource(); s.buffer = noiseB; s.loop = true; const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; g = A.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(0, Math.random()); } g.gain.setTargetAtTime(v * k * (kind === 'wash' ? .75 + .35 * Math.sin(performance.now() / 260) : kind === 'fire' ? .3 + 1.5 * Math.random() ** 5 : 1), A.currentTime, kind === 'fire' ? .02 : .12); }; }
