@@ -2,7 +2,7 @@
 const NX = -.7771, NZ = -.6293, EX = .6293, EZ = -.7771, R = 2400, CELL = 8, $ = id => document.getElementById(id);
 const en = (x, z) => [x * EX + z * EZ, x * NX + z * NZ]; // 집틀 → 동쪽·북쪽 거리(m)
 export let mapOpen = false;
-export function initBigMap({ P, roads, water, lots, wood, home, labels }) {
+export function initBigMap({ P, peers, roads, water, lots, wood, home, labels }) {
   const box = $('big'), cv = $('bigc'), c = cv.getContext('2d'), lines = L => L.map(([k, n, p]) => { const o = []; for (let i = 0; i < p.length; i += 2) o.push(en(p[i], p[i + 1])); return [k, n, o]; });
   let rd, wt, lt, hm, lb, forest, W = 0, H = 0, D = 1, k = 1, cx = 0, cy = 0, queued = false; const touch = new Map();
   function prepare() { // 처음 열 때 한 번만
@@ -22,6 +22,7 @@ export function initBigMap({ P, roads, water, lots, wood, home, labels }) {
     c.textAlign = 'center'; c.textBaseline = 'middle'; const used = [];
     const tag = (t, x, y, bg, fg, force) => { c.font = '700 13px "Apple SD Gothic Neo","Noto Sans KR",sans-serif'; const a = c.measureText(t).width / 2 + 7, b = [x - a, y - 32, x + a, y - 10]; if (!force && used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return; used.push(b); c.fillStyle = bg; c.beginPath(); c.moveTo(x, y - 2); c.lineTo(x - 5, y - 11); c.lineTo(x + 5, y - 11); c.fill(); c.fillRect(b[0], b[1], 2 * a, 22); c.fillStyle = fg; c.fillText(t, x, b[1] + 11.5); };
     for (const [t, e, n] of lb) tag(t, X(e), Y(n), '#fffdf6', '#20292b', t === '우리 집');
+    for (const q of peers.values()) if (q.T) { const [e, n] = en(q.x, q.z), x = X(e), y = Y(n); c.fillStyle = '#' + q.color.toString(16).padStart(6, '0'); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); c.stroke(); c.font = '700 13px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeText(q.name, x, y - 12); c.fillStyle = '#20292b'; c.fillText(q.name, x, y - 12); }
     const [e, n] = en(P.x, P.z), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); c.save(); c.translate(X(e), Y(n)); c.rotate(Math.atan2(fx * EX + fz * EZ, fx * NX + fz * NZ)); c.fillStyle = '#1d4f8f'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   const paint = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };

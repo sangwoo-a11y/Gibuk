@@ -129,8 +129,8 @@ function buildItems() {
   put('seat', -21.5, y + .045, .12, .4); put('seat2', -21.95, y + .065, .06, .1);
   for (const [x, yy] of [[-27.41, .6], [-27.09, .6], [-27.25, .835]]) put('pumpkin', x, y + yy, N + .24, x);
 }
-export function take(it, who = 'me', tell = true) { if (it.by) return; it.by = who; it.awake = false; if (who === 'me') { hold.it = it; play('take'); } if (tell) onChange('take', it.id); X.dirty(); }
-export function drop(it, p, v, tell = true) { it.by = null; if (hold.it === it) hold.it = null; Object.assign(it.p, p); Object.assign(it.v, v); it.awake = true; it.n = 0; it.g.rotation.set(0, it.g.rotation.y, 0); if (tell) onChange('drop', it.id, [p.x, p.y, p.z, v.x, v.y, v.z].map(q => +q.toFixed(3))); }
+export function take(it, who = 'me', tell = true) { if (it.by) return; it.by = who; it.awake = it.mine = false; if (who === 'me') { hold.it = it; play('take'); } if (tell) onChange('take', it.id); X.dirty(); }
+export function drop(it, p, v, tell = true) { it.by = null; if (hold.it === it) hold.it = null; Object.assign(it.p, p); Object.assign(it.v, v); it.awake = true; it.mine = tell; it.n = 0; it.g.rotation.set(0, it.g.rotation.y, 0); if (tell) onChange('drop', it.id, [p.x, p.y, p.z, v.x, v.y, v.z].map(q => +q.toFixed(3))); }
 const eye = new THREE.Vector3(), dir = new THREE.Vector3();
 function aim() { const { P, cam } = X; eye.set(P.x, P.third ? P.y + 1.5 : cam.position.y, P.z); const c = Math.cos(P.pitch); dir.set(-Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c); }
 const inside = (x, yy, z, m = .02) => { if (yy < WD.H(x, z)) return true; for (const s of X.near(x, z, m)) if (yy > s.y0 && yy < s.y1 && inBox(s, x, z, m)) return true; return false; };
@@ -139,17 +139,19 @@ export function put() { // 바라보는 곳 바로 앞까지 옮겨 놓는다
 }
 export function toss() { const it = hold.it; if (!it) return; aim(); const k = it.kind === 'apple' ? 11 : it.kind === 'pumpkin' ? 5.5 : 7.5, P = X.P; let d = .45; while (d > 0 && inside(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d, it.K.r)) d -= .05; drop(it, { x: eye.x + dir.x * d, y: eye.y + dir.y * d - it.K.r - .06, z: eye.z + dir.z * d }, { x: dir.x * k + (P.vx || 0), y: dir.y * k + 1.4, z: dir.z * k + (P.vz || 0) }); play('take'); }
 
+function rest(it) { it.awake = false; if (it.mine) { it.mine = false; onChange('rest', it.id, [it.p.x, it.p.y, it.p.z].map(q => +q.toFixed(3))); } }
+export function place(it, x, yy, z) { it.awake = it.mine = false; Object.assign(it.p, { x, y: yy, z }); it.g.position.set(x, yy + it.K.r, z); X.dirty(); }
 function fly(it, dt) { // 떨어지고 튀고 구르기
   const { p, v, K } = it, r = K.r, n = Math.min(24, Math.max(1, Math.ceil(Math.hypot(v.x, v.y, v.z) * dt / .06))), h = dt / n;
   for (let i = 0; i < n; i++) {
     v.y -= 9.8 * h; const ox = p.x, oy = p.y, oz = p.z; p.x += v.x * h; p.z += v.z * h; const q = { x: p.x, z: p.z, y: p.y + .03 }; X.push(q, r, 0, r * 2 - .04); const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
     if (l > 1e-4) { p.x = q.x; p.z = q.z; const a = dx / l, b = dz / l, s = v.x * a + v.z * b; if (s < 0) { v.x -= a * s * (1 + K.b); v.z -= b * s * (1 + K.b); if (s < -1) play('hit', p, -s); } }
     p.y += v.y * h; let g = WD.H(p.x, p.z), hard = false; for (const s of X.near(p.x, p.z, .02)) if (inBox(s, p.x, p.z, .005)) { if (s.y1 <= oy + .05 && s.y1 > g) { g = s.y1; hard = true; } else if (v.y > 0 && s.y0 >= oy + r * 2 - .02 && p.y + r * 2 > s.y0) { p.y = s.y0 - r * 2; v.y *= -.2; } }
-    if (p.y <= g) { const s = -v.y; p.y = g; if (s > .7) { v.y = s * K.b * (hard ? 1 : .6); if (s > 1.2) play('hit', p, s); } else v.y = 0; const f = Math.exp(-h * (K.w ? 9 : hard ? 1.6 : 3.2)); v.x *= f; v.z *= f; if (v.y === 0 && Math.hypot(v.x, v.z) < .12) { v.x = v.z = 0; it.awake = false; break; } }
+    if (p.y <= g) { const s = -v.y; p.y = g; if (s > .7) { v.y = s * K.b * (hard ? 1 : .6); if (s > 1.2) play('hit', p, s); } else v.y = 0; const f = Math.exp(-h * (K.w ? 9 : hard ? 1.6 : 3.2)); v.x *= f; v.z *= f; if (v.y === 0 && Math.hypot(v.x, v.z) < .12) { v.x = v.z = 0; rest(it); break; } }
     if (!K.w) { const d = Math.hypot(p.x - ox, p.z - oz); if (d > 1e-5) it.g.rotateOnWorldAxis(eye.set((p.z - oz) / d, 0, -(p.x - ox) / d), d / r); }
   }
-  if ((it.n += dt) > 12) it.awake = false; // 끝없이 구르지 않게
-  if (WD.inWater(p.x, p.z, p.y)) { const [x, yy, z] = it.home; it.awake = false; Object.assign(p, { x, y: yy - r, z }); } // 물에 빠지면 제자리로
+  if ((it.n += dt) > 12) rest(it); // 끝없이 구르지 않게
+  if (WD.inWater(p.x, p.z, p.y)) { const [x, yy, z] = it.home; Object.assign(p, { x, y: yy - r, z }); rest(it); } // 물에 빠지면 제자리로
   it.g.position.set(p.x, p.y + r, p.z);
 }
 const off = new THREE.Vector3(); let clock = 0;
