@@ -231,7 +231,7 @@ function addMirror(x, y, z, w, h, ry, area) {
 }
 function mirrorSize() { const w = Math.round(innerWidth * pr * (touch ? .6 : 1)), h = Math.round(innerHeight * pr * (touch ? .6 : 1)); for (const { m } of MIR) m.getRenderTarget().setSize(w, h); }
 let shift = ''; function yutView() { // 창에 가려지지 않는 쪽으로 화면 가운데를 옮긴다
-  if (lobby()) return; const on = !!posed(), w = innerWidth, h = innerHeight, k = on ? `${w},${h}` : ''; if (k === shift) return; shift = k; if (!on) return cam.clearViewOffset(); const r = $(piano.open ? 'piano' : 'yut').getBoundingClientRect(); if (w > h && !piano.open) cam.setViewOffset(w, h, (w - r.left) / 2, 0, w, h); else cam.setViewOffset(w, h, 0, (h - r.top) / 2, w, h); }
+  if (lobby()) return; const on = !!posed(), w = innerWidth, h = innerHeight, r = on && $(piano.open ? 'piano' : 'yut').getBoundingClientRect(), k = on ? [w, h, r.left | 0, r.top | 0].join() : ''; if (k === shift) return; shift = k; if (!on) return cam.clearViewOffset(); if (w > h && !piano.open) cam.setViewOffset(w, h, (w - r.left) / 2, 0, w, h); else cam.setViewOffset(w, h, 0, (h - r.top) / 2, w, h); }
 function mirrors(inside) { for (const { m, area: [a, b, c, d], n } of MIR) { const p = cam.position; m.visible = inside && p.x > a && p.x < b && p.z > c && p.z < d && (p.x - m.position.x) * n.x + (p.z - m.position.z) * n.z > 0; } }
 const cabQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), PI / 2), lookQ = new THREE.Quaternion(), lookE = new THREE.Euler();
 const nearHome = () => Math.hypot(P.x + 16, P.z) < 60;
