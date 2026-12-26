@@ -67,7 +67,7 @@ const hash = new Map(), CS = 4;
 function indexSolids() { hash.clear(); for (const s of solids) for (let i = Math.floor(s.x0 / CS); i <= Math.floor(s.x1 / CS); i++) for (let j = Math.floor(s.z0 / CS); j <= Math.floor(s.z1 / CS); j++) { const k = i * 100003 + j; (hash.get(k) || hash.set(k, []).get(k)).push(s); } }
 function near(x, z, r, out = new Set()) { for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (const s of hash.get(i * 100003 + j) || []) if (s.on) out.add(s); if (Math.hypot(x - carAt.x, z - carAt.z) < r + 3) for (const s of carBox) if (s.on) out.add(s); return out; }
 const RAD = .24, STEP = .37, TALL = 1.68;
-const carAt = { x: -14.6, z: 1, yaw: PI / 2, y: 0, v: 0, st: 0, rx: 0, rz: 0, roll: 0 }, carBox = [{ on: true }, { on: true }]; let carG;
+const CAR0 = { x: -14.6, z: 1, yaw: PI / 2, y: 0, v: 0, st: 0, rx: 0, rz: 0, roll: 0 }, carAt = { ...CAR0 }, carBox = [{ on: true }, { on: true }]; let carG;
 function parkCar() { const { x, z, y, yaw } = carAt, a = yaw - PI / 2; moveBox(carBox[0], x, z, 4.5, 1.76, a, y - .2, y + 1); moveBox(carBox[1], x + .2 * Math.cos(a), z - .2 * Math.sin(a), 2, 1.4, a, y + 1, y + 1.45); }
 function headroom(x, z, y) { let c = 1e9; for (const s of near(x, z, .2)) if (s.y0 > y + 1.2 && s.y0 < c && inBox(s, x, z, .2)) c = s.y0; return c - TALL - .04; } // 머리 위 천장
 function ground(x, z, y) { let g = WD.H(x, z); for (const s of near(x, z, .12)) if (s.y1 <= y + STEP && s.y1 > g && inBox(s, x, z, .12)) g = s.y1; return g; }
@@ -80,7 +80,7 @@ function push(p, RAD = .24, STEP = .37, TALL = 1.68) { for (let n = 0; n < 3; n+
 
 // ── 장소 ──
 const SPOTS = [['대문 앞', 8.5, .4, PI / 2], ['마당', -9.5, -.6, PI / 2], ['거실', -21.9, 1.6, PI / 2, F], ['부엌', -26.1, 1.4, PI / 2 - .25, F], ['복도 거울', -25.0, -2.3, 2.45, F], ['동쪽 방', -24.8, -3.5, -.75, F], ['북쪽 방', -26.1, -3.45, .75, F], ['큰방', -24.7, 3.6, 2.75, F], ['옥상', -27.8, 2.6, -1.9, HT], ['장독대', -25.5, -7.75, 0], ['바깥 변소', -5.9, 5.6, -2.3], ['뒤란·논', -30.6, 5.2, PI / 2], ...[['버스정류장', 100.5, 84, PI], ['불원사', 232, -118.5, 0], ['모송정', 370, 22, 0]].map(([n, x, z, a]) => [n, ...WD.toHome(x, z), a + 31 * PI / 180])];
-const P = { x: 8.5, y: 0, z: .4, vy: 0, yaw: PI / 2, pitch: -.02, third: true, bike: false, car: false, walk: 0, sp: 0 };
+const P = { x: 8.5, y: 0, z: .4, vy: 0, yaw: PI / 2, pitch: -.02, third: false, bike: false, car: false, walk: 0, sp: 0 };
 function go(i) { if (P.car) leaveCar(); const [, x, z, yaw, y] = SPOTS[i]; av.rotation.y = yaw; Object.assign(P, { x, z, yaw, pitch: -.03, vy: 0, bike: false }); P.y = y ?? ground(x, z, WD.H(x, z) + .1); push(P); shadowAt.set(1e9, 0, 0); }
 
 // ── 3인칭 아바타 ──
@@ -88,11 +88,11 @@ const av = new THREE.Group(); av.rotation.order = 'YXZ'; const legs = [], arms =
 { const M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), add = (g, m, x, y, z, p = av) => { const e = new THREE.Mesh(g, m); e.position.set(x, y, z); e.castShadow = e.receiveShadow = true; p.add(e); return e; }, coat = M(0xcdc7bb), skin = M(0xcf9f7e), hair = M(0x17130f, .5), dark = M(0x22252c);
   for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * .085, .82, 0); add(new THREE.CapsuleGeometry(.062, .6, 4, 10), dark, 0, -.38, 0, l); add(new THREE.BoxGeometry(.095, .08, .24), M(0xf4f4f4), 0, -.78, -.04, l); av.add(l); legs.push(l); const a = new THREE.Group(); a.position.set(s * .185, 1.36, 0); add(new THREE.CapsuleGeometry(.05, .5, 4, 10), coat, s * .03, -.27, 0, a); add(new THREE.SphereGeometry(.042, 10, 8), skin, s * .04, -.6, 0, a); av.add(a); arms.push(a); }
   add(new THREE.LatheGeometry([[0, .5], [.25, .5], [.262, .56], [.24, .68], [.252, .74], [.23, .88], [.242, .94], [.218, 1.06], [.228, 1.12], [.21, 1.24], [.215, 1.32], [.17, 1.43], [.09, 1.5], [0, 1.52]].map(p => new THREE.Vector2(...p)), 24), coat, 0, 0, 0).scale.set(.74, 1, .56); add(new THREE.CylinderGeometry(.07, .08, .12, 14), coat, 0, 1.5, 0); add(new THREE.SphereGeometry(.115, 20, 16), skin, 0, 1.64, 0).scale.set(.93, 1.12, 1); const h = add(new THREE.SphereGeometry(.13, 20, 14, 0, 6.29, 0, 1.75), hair, 0, 1.665, .014); h.rotation.x = .28; for (const s of [-1, 1]) { const r = add(new THREE.TorusGeometry(.031, .004, 6, 18), hair, s * .04, 1.645, -.112); } av.scale.setScalar(.95); scene.add(av); }
-let bikeG, bikeAt = { x: 1.9, z: 2.2, yaw: .2 };
+const BIKE0 = { x: 1.9, z: 2.2, yaw: .2 }; let bikeG, bikeAt = { ...BIKE0 };
 
 // ── 입력 ──
 const keys = {}; let joy = null, look = null, drag = false, jv = [0, 0], push2 = false, started = false, menu = false;
-addEventListener('keydown', e => { if (e.repeat) return; if (mapOpen) { if (e.code === 'KeyN' || e.code === 'Escape') bigMap.close(); return; } keys[e.code] = 1; if (!started) return; if (e.code === 'KeyE') act(); if (e.code === 'KeyV') view(); if (e.code === 'KeyN') openMap(); if (e.code === 'KeyT') setTime((ti + 1) % 4); if (e.code === 'KeyM') places(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown', e => { if (e.repeat) return; if (mapOpen) { if (e.code === 'KeyN' || e.code === 'Escape') bigMap.close(); return; } keys[e.code] = 1; if (!started) return; if (e.code === 'KeyE') act(); if (e.code === 'KeyV') view(); if (e.code === 'KeyN') openMap(); if (e.code === 'KeyH') restart(); if (e.code === 'KeyT') setTime((ti + 1) % 4); if (e.code === 'KeyM') places(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 const cv = $('c'), turn = (dx, dy, k) => { P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.45, 1.45); };
 cv.addEventListener('pointerdown', e => { if (!started) return; if (e.pointerType === 'mouse') { drag = [e.clientX, e.clientY]; try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch { } } else { try { cv.setPointerCapture(e.pointerId); } catch { } if (e.clientX < innerWidth * .5 && !joy) { joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('joy').style.cssText = `display:block;left:${e.clientX - 56}px;top:${e.clientY - 56}px`; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
@@ -108,11 +108,13 @@ function leaveCar() { // 왼쪽 → 오른쪽 → 뒤 → 앞 가운데 막히�
   for (const [a, b] of [[.3, 1.35], [.3, -1.35], [-2.8, 0], [2.8, 0]]) { const q = { x: carAt.x + f[0] * a + l[0] * b, z: carAt.z + f[1] * a + l[1] * b, y: carAt.y }, o = [q.x, q.z]; push(q); const m = Math.hypot(q.x - o[0], q.z - o[1]) + (WD.inWater(q.x, q.z, q.y) ? 9 : 0) + Math.abs(ground(q.x, q.z, q.y) - q.y); if (!best || m < best.m) best = { q, m }; if (m < .3) break; }
   P.x = best.q.x; P.z = best.q.z; P.y = ground(P.x, P.z, carAt.y); P.vx = P.vz = P.vy = 0; P.pitch = -.03; if (P.third !== P.was) view(); $('jump').textContent = '점프'; $('run').textContent = '달리기'; $('spd').hidden = true;
 }
+// 처음부터: 자동차와 자전거를 제자리에 두고 우리 집 대문 앞으로
+function restart() { if (P.car) leaveCar(); Object.assign(carAt, CAR0); parkCar(); bikeAt = { ...BIKE0 }; if (menu) places(); if (running) { running = false; $('run').setAttribute('aria-pressed', false); } P.vx = P.vz = P.sp = 0; go(0); }
 function places() { menu = !menu; $('places').hidden = !menu; $('go').setAttribute('aria-expanded', menu); if (menu) document.exitPointerLock?.(); }
 const MENU = ['대문 앞', '거실', '옥상', '마을회관', '기북사람들', '기북초등학교', '기북교회', '은천저수지 둑'], spotButtons = () => SPOTS.forEach(([n], i) => { if (!MENU.includes(n)) return; const b = document.createElement('button'); b.textContent = n; b.onclick = () => { go(i); if (menu) places(); }; $('places').append(b); });
 // 다른 손가락이 조이스틱을 잡고 있으면 click 이 오지 않으므로 손이 닿는 순간에 반응한다. click 은 키보드용
 const tap = (id, fn, off) => { const e = $(id); e.addEventListener('pointerdown', q => { q.preventDefault(); q.stopPropagation(); if (off) try { e.setPointerCapture(q.pointerId); } catch { } fn(); }); if (off) for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, off); e.addEventListener('click', q => { if (q.detail === 0) { fn(); if (off) setTimeout(off, 120); } }); e.addEventListener('contextmenu', q => q.preventDefault()); };
-let running = false, hop = 0; tap('map', () => openMap()); tap('go', places); tap('time', () => setTime((ti + 1) % 4)); tap('view', view); tap('act', act); tap('run', () => { running = !running; $('run').setAttribute('aria-pressed', running); }); tap('jump', () => { hop = 2; $('jump').classList.add('on'); }, () => { if (hop === 2) hop = P.car ? 0 : 1; $('jump').classList.remove('on'); });
+let running = false, hop = 0; tap('map', () => openMap()); tap('home', restart); tap('go', places); tap('time', () => setTime((ti + 1) % 4)); tap('view', view); tap('act', act); tap('run', () => { running = !running; $('run').setAttribute('aria-pressed', running); }); tap('jump', () => { hop = 2; $('jump').classList.add('on'); }, () => { if (hop === 2) hop = P.car ? 0 : 1; $('jump').classList.remove('on'); });
 
 // ── 지도 (북쪽이 위) ──
 let bigMap; const openMap = () => { for (const q in keys) keys[q] = 0; joy = look = null; jv = [0, 0]; push2 = false; $('joy').style.display = 'none'; bigMap.toggle(); };

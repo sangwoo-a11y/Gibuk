@@ -33,9 +33,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{o
 </style></head><body>
 <canvas id="c" aria-label="3D 마을 화면"></canvas>
 <div id="hud" hidden><div id="dot"></div>
- <div id="top"><div id="where"></div><div id="spd" hidden></div><div id="row"><button class="chip" id="go" aria-expanded="false">장소</button><button class="chip" id="time">낮</button><button class="chip" id="view">3인칭</button></div><div id="places" hidden></div></div>
+ <div id="top"><div id="where"></div><div id="spd" hidden></div><div id="row"><button class="chip" id="go" aria-expanded="false">장소</button><button class="chip" id="time">낮</button><button class="chip" id="view">1인칭</button><button class="chip" id="home">처음부터</button></div><div id="places" hidden></div></div>
  <canvas id="map" width="296" height="296" role="button" tabindex="0" aria-label="지도 크게 보기"></canvas><button class="chip" id="act" hidden></button><button class="chip" id="run" aria-pressed="false">달리기</button><button class="chip" id="jump">점프</button><div id="joy"><div id="nub"></div></div>
- <div id="help"><span class="k">WASD 걷기 · 마우스 둘러보기 · Shift 달리기 · Space 점프(차 안에서는 브레이크)<br>E 문/자전거/자동차 · V 시점 · T 시간 · M 장소 · N 지도</span><span class="t">왼쪽을 밀어 걷고, 끝까지 밀면 달려요<br>오른쪽을 밀어 둘러보세요</span></div></div>
+ <div id="help"><span class="k">WASD 걷기 · 마우스 둘러보기 · Shift 달리기 · Space 점프(차 안에서는 브레이크)<br>E 문/자전거/자동차 · V 시점 · T 시간 · M 장소 · N 지도 · H 처음부터</span><span class="t">왼쪽을 밀어 걷고, 끝까지 밀면 달려요<br>오른쪽을 밀어 둘러보세요</span></div></div>
 <div id="big" role="dialog" aria-label="큰 지도" hidden><canvas id="bigc"></canvas><div id="bigt">기북면 지도</div><button class="chip" id="bigx">닫기</button><button class="chip" id="bigin" aria-label="확대">+</button><button class="chip" id="bigout" aria-label="축소">−</button><button class="chip" id="bigme">내 위치</button></div>
 <div id="intro"><div class="in"><h1>기북 집</h1><p>대문에서 시작해 마당, 집 안, 옥상, 마을 길까지 걸어 보세요.</p><div id="track"><div id="bar"></div></div><div id="msg" role="status">불러오는 중</div><button id="start" disabled>준비 중</button></div></div>
 <div id="attr">도로 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · 표고 Terrain Tiles (Mapzen)</div>
