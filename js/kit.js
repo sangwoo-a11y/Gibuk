@@ -62,13 +62,17 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
   };
   m.customProgramCacheKey = () => 'aged' + (cloth ? JSON.stringify(cloth) : '');
 }
+// 같은 평면에 두 재질이 겹쳐도 지직거리지 않게 앞뒤를 정해 둔다: 벽·바닥 < 타일·몰딩 < 가구·문틀 < 사진
+const RANK = [['ceil'], ['wallpaper', 'paper', 'jangpan', 'laminate'], ['tile', 'tilePink', 'tileFloor', 'floral', 'stone', 'concDark', 'green'], 0, ['ivory', 'woodRed', 'tileRoofO', 'capWhite', 'black']], BASE = new Set('brick block cream yard lane roof litter granite asphalt conc soil bank stub'.split(' '));
+const rank = k => { if (BASE.has(k)) return 0; const i = RANK.findIndex(r => r && r.includes(k)); return i < 0 ? 4 : i + 1; };
 export const mats = {};
 export function mat(k) {
   if (mats[k]) return mats[k];
-  if (k.startsWith('@')) return mats[k] = new THREE.MeshStandardMaterial({ map: tex(k.slice(1)), roughness: .6 });
+  if (k.startsWith('@')) return mats[k] = new THREE.MeshStandardMaterial({ map: tex(k.slice(1)), roughness: .6, polygonOffset: true, polygonOffsetUnits: -9 });
   const d = DEF[k]; if (!d) throw new Error('재질 없음: ' + k);
   const o = { ...(d[5] || {}) }, bump = o.bump; delete o.bump;
   const m = mats[k] = new THREE.MeshStandardMaterial({ color: d[3], roughness: d[4], ...o });
+  m.polygonOffset = true; m.polygonOffsetUnits = -1.5 * rank(k);
   if (d[0]) m.map = tex(d[0], true);
   if (!d[0] && !o.transparent && !o.emissive && !['mirror', 'chrome', 'carpaint', 'carglass', 'darkGlass'].includes(k)) aged(m, CLOTH[k]);
   if (bump) { m.bumpMap = tex(bump, true); m.bumpScale = 1.4; }
@@ -79,7 +83,8 @@ const uvs = k => { const d = DEF[k]; return d ? [d[1], d[2]] : [1, 1]; };
 // 공간 끼워 넣기: [[자리, 간격]] 간격>0이면 자리 너머를 +쪽으로, <0이면 자리 앞을 -쪽으로 민다. 걸친 것은 늘어나고 나머지는 모양 그대로 옮겨진다
 let CUT = {};
 export function withCut(c, fn) { const o = CUT; CUT = c; try { return fn(); } finally { CUT = o; } }
-export function cutAt(a, v) { let d = 0; for (const [b, g] of CUT[a] || []) if (g > 0 ? v > b : v < b) d += g; return v + d; }
+// [시작, 끝, 새 길이, 1이면 끝 쪽 고정] 은 그 구간을 줄이거나 늘리고 바깥쪽을 따라 옮긴다
+export function cutAt(a, v) { let d = 0; for (const c of CUT[a] || []) { if (c.length > 2) { const [p, q, l, end] = c, t = Math.max(0, Math.min(1, (v - p) / (q - p))); d += (l - q + p) * (end ? t - 1 : t); } else { const [b, g] = c; if (g > 0 ? v > b : v < b) d += g; } } return v + d; }
 export const solids = [];
 export function solid(x0, y0, z0, x1, y1, z1) {
   x0 = cutAt('x', x0); x1 = cutAt('x', x1); y0 = cutAt('y', y0); y1 = cutAt('y', y1); z0 = cutAt('z', z0); z1 = cutAt('z', z1);
@@ -191,12 +196,15 @@ export class Builder {
   }
 }
 
+// 나무 가지가 들어가면 안 되는 상자 (집 지붕·옥상·계단). 가지는 그 앞에서 끊는다
+export const KEEP = [];
+const kept = q => KEEP.some(b => q.x > b[0] && q.x < b[3] && q.y > b[1] && q.y < b[4] && q.z > b[2] && q.z < b[5]);
 // 잎 없는 겨울나무
 export function tree(B, k, x, y, z, { h = 4, r = .16, seed = 1, spread = .8, crook = .5, depth = 5, trunk = .4, seg = 6 } = {}) {
   const R = rng(seed); const up = new THREE.Vector3(0, 1, 0);
   const grow = (p, d, len, rad, lv) => {
     const n = lv === 0 ? 3 : 2; let q = p.clone(), dir = d.clone(), rr = rad;
-    for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .35) * .6, R() - .5).multiplyScalar(lv ? crook : crook * .25)).normalize(); const e = q.clone().addScaledVector(dir, len / n), r2 = rr * (lv === 0 ? .9 : .82); B.tube(k, q.toArray(), e.toArray(), rr, r2, lv < 2 ? seg + 2 : lv < 4 ? 5 : 3); q = e; rr = r2; }
+    for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .35) * .6, R() - .5).multiplyScalar(lv ? crook : crook * .25)).normalize(); const e = q.clone().addScaledVector(dir, len / n), r2 = rr * (lv === 0 ? .9 : .82); if (kept(e)) return; B.tube(k, q.toArray(), e.toArray(), rr, r2, lv < 2 ? seg + 2 : lv < 4 ? 5 : 3); q = e; rr = r2; }
     if (lv >= depth) return; const c = lv === 0 ? 4 : R() < .45 ? 3 : 2, a0 = R() * 6.28;
     for (let i = 0; i < c; i++) { const a = a0 + i * 6.283 / c + R() * .7, side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), nd = dir.clone().multiplyScalar(1 - spread * .55).addScaledVector(side, spread * (.6 + R() * .5)).addScaledVector(up, .12).normalize(); grow(q, nd, len * (lv === 0 ? 1.0 : .72 + R() * .16), rr * (.62 + R() * .14), lv + 1); }
   };

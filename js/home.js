@@ -1,17 +1,20 @@
 // 10-21 집 외부. 좌표: 대문 중앙이 (0,0), -x = 집 쪽(서), +z = 남, 단위 m
-import { THREE, tree, shrub, thuja, solid, rng, withCut } from './kit.js';
+import { THREE, tree, shrub, thuja, solid, rng, withCut, KEEP } from './kit.js';
 export const F = .6; // 실내 바닥 높이
 // 0.6배 사진의 문 높이를 자로 삼아 다시 잰 값: 천장 +0.4, 북쪽 방 깊이 +0.7, 마당 남 +1.0 북 +1.2
 export const UP = .4, NZ = [[-3.24, -.7]], SOUTH = 1.0, NORTH = -1.2, HT = 3.35 + UP;
-const PI = Math.PI;
+// 2026-12 실내 사진 14장으로 다시 잡은 본채 크기. 현관 쪽(동)과 북쪽은 고정하고 서쪽 3 m, 남쪽 2.26 m 를 줄인다
+export const WX = [[-25.3, -22.3, 1.5, 1], [-31, -28, 1.5, 1]], LZ = [0, 3.0, 1.9], BZ = [3.75, 8.9, 3.99], WEST = 3;
+const HZ = [...NZ, LZ, BZ], Y0 = { y: [[2.55, UP]], z: NZ };
+const PI = Math.PI, BACK = 9.9; // 뒤란 담
 
 export function buildHome(B, doors) {
   yard(B); fences(B); gate(B); withCut({ z: [[-99, SOUTH]] }, () => { southBuildings(B, doors); props(B); }); withCut({ z: [[99, NORTH]] }, () => northSheds(B));
-  withCut({ y: [[2.55, UP]], z: NZ }, () => { house(B); roofTop(B); }); westSide(B); pole(B);
+  withCut({ y: [[2.55, UP]], x: WX, z: HZ }, () => house(B)); withCut({ y: [[2.55, UP]], x: [[-24.95, -23.5, 0, 1]], z: NZ }, () => roofTop(B)); KEEP.push([-30.6, 2, -8, -17.8, 12, 8.4]); westSide(B); pole(B);
 }
 
 function yard(B) {
-  B.box('yard', -35, -.3, -9 + NORTH, 0, .03, 10.6 + SOUTH, false); solid(-35, -.3, -9 + NORTH, 0, .03, 10.6 + SOUTH);
+  B.box('yard', -32, -.3, -9 + NORTH, 0, .03, 10.6 + SOUTH, false); solid(-32, -.3, -9 + NORTH, 0, .03, 10.6 + SOUTH);
   // 감나무 흙밭, 화단
   withCut({ z: [[99, NORTH]] }, () => {
   B.box('litter', -16.6, 0, -5, -11.1, .07, -1.9, false).box('litter', -6.4, 0, -4.5, -.9, .1, -3.25, false).box('litter', -22.3, 0, -8.9, -18.7, .14, -7.35, false);
@@ -36,8 +39,8 @@ function blockWall(B, axis, c, a0, a1, h) { // 윗줄이 구멍 뚫린 시멘트
 function fences(B) {
   const S = SOUTH, N = NORTH; capWall(B, 'z', 0, 3.1, 9.2 + S, 1.3); capWall(B, 'z', 0, -4.6 + N, -3.1, 1.25);
   capWall(B, 'x', -4.6 + N, -4, 0, 1.25); capWall(B, 'x', -4.6 + N, -6.6, -4, 1.55);
-  capWall(B, 'x', 9.2 + S, -9.2, 0, 1.3); capWall(B, 'x', 10.6 + S, -35, -17.2, 1.35);
-  capWall(B, 'x', -9 + N, -33.4, -18.5, 1.45); blockWall(B, 'x', -9 + N, -35, -33.4, 1.2); blockWall(B, 'z', -35, -9 + N, 10.6 + S, 1.2);
+  capWall(B, 'x', 9.2 + S, -9.2, 0, 1.3); capWall(B, 'x', BACK, -32, -17.2, 1.35);
+  capWall(B, 'x', -9 + N, -30.4, -18.5, 1.45); blockWall(B, 'x', -9 + N, -32, -30.4, 1.2); blockWall(B, 'z', -32, -9 + N, BACK, 1.2);
   // 왼쪽 담 앞 마른 덩굴 그물
   for (let i = 0; i < 30; i++) B.tube('leafDry', [.13, .05, 3.2 + i * .23], [.13, 1.25, 3.2 + i * .23 + (i % 2 ? .45 : -.4)], .006, .006, 3);
 }
@@ -170,7 +173,9 @@ export function ladder(B, x, z, h, k, ry = 0, w = .55) {
 }
 
 // ───────── 본채 외벽 ─────────
-export const BAY = { cx: -21.475, cz: 1.2, r: 2.775, a: Math.asin(2.35 / 2.775) };
+export const BAY = { cx: -20.834, cz: .65, r: 1.984, a: Math.asin(1.8 / 1.984) };
+// 북쪽 방 창은 지도로 옮긴 뒤 -28 … -26.6 에 온다
+const WIN_A = [-31, -28.2];
 function house(B) {
   const T = 3.0, H = 3.35, g = 'granite';
   // 기단
@@ -179,21 +184,21 @@ function house(B) {
   B.wall('brick', 'z', -21.12, -21, -6, -1.15, .58, T, [[-5.45, -3.35, 1.45, 2.65], [-2.65, -1.6, .58, 2.64]]).wall('brick', 'z', -21.12, -21, 3.55, 9, .58, T, [[4.9, 8, 1.4, 2.7]]);
   B.wall('brick', 'x', -1.27, -1.15, -21, -20, .58, T).wall('brick', 'x', 3.55, 3.67, -21, -20, .58, T);
   // 북쪽 벽돌, 서·남쪽 크림색 미장
-  B.wall('brick', 'x', -6.12, -6, -31.92, -21, .58, T, [[-29.45, -27.85, 1.45, 2.63]]).box('cream', -31.92, 0, -6.13, -21, .58, -5.99, false);
-  B.wall('cream', 'z', -31.95, -31.8, -6, 6.2, 0, T, [[-3.05, -1.95, 1.95, 2.64], [.4, 2, 1.62, 2.02]]).wall('cream', 'x', 6.2, 6.35, -31.95, -27.5, 0, T).wall('cream', 'z', -27.65, -27.5, 6.35, 9, 0, T, [[7, 8.4, 1.4, 2.63]]).wall('cream', 'x', 9, 9.15, -27.65, -21, 0, T);
-  B.win('z', -21.05, -5.45, -3.35, 1.45, 2.65).win('z', -21.05, 4.9, 8, 1.4, 2.7, 3).win('x', -6.06, -29.45, -27.85, 1.45, 2.63).win('z', -31.87, -3.05, -1.95, 1.95, 2.64, 2, 'white', 'frost').win('z', -31.87, .4, 2, 1.62, 2.02, 2, 'white', 'frost').win('z', -27.58, 7, 8.4, 1.4, 2.63, 2, 'white', 'frost');
+  B.wall('brick', 'x', -6.12, -6, -31.92, -21, .58, T, [[WIN_A[0], WIN_A[1], 1.45, 2.63]]).box('cream', -31.92, 0, -6.13, -21, .58, -5.99, false);
+  B.wall('cream', 'z', -31.95, -31.8, -6, 6.2, 0, T, [[-2.75, -1.75, 1.95, 2.64], [0, 1.5, 1.62, 2.02]]).wall('cream', 'x', 6.2, 6.35, -31.95, -27.5, 0, T).wall('cream', 'z', -27.65, -27.5, 6.35, 9, 0, T, [[7, 8.4, 1.4, 2.63]]).wall('cream', 'x', 9, 9.15, -27.65, -21, 0, T);
+  B.win('z', -21.05, -5.45, -3.35, 1.45, 2.65).win('z', -21.05, 4.9, 8, 1.4, 2.7, 3).win('x', -6.06, WIN_A[0], WIN_A[1], 1.45, 2.63).win('z', -31.87, -2.75, -1.75, 1.95, 2.64, 2, 'white', 'frost').win('z', -31.87, 0, 1.5, 1.62, 2.02, 2, 'white', 'frost').win('z', -27.58, 7, 8.4, 1.4, 2.63, 2, 'white', 'frost');
   for (const [a, b, y] of [[-5.55, -3.25, 1.4], [4.8, 8.1, 1.35]]) for (let z = a; z < b - .06; z += .085) B.box('brick', -21.02, y - .13, z, -20.93, y + .05, z + .075, false);
   // 현관문 틀과 문 위 무늬 유리창
   withCut({}, () => { for (const z of [-2.72, -1.64]) B.box('black', -21.14, .58, z, -21.0, 3.04, z + .08, false); B.box('black', -21.14, 2.99, -2.7, -21.0, 3.06, -1.58, false).box('black', -21.14, 2.65, -2.7, -21.0, 2.71, -1.58, false).box('frost', -21.08, 2.71, -2.64, -21.06, 2.99, -1.64); for (let i = -3; i < 13; i++) for (const s of [0, .28]) { const a = -2.64 + i * .1, b = a + (s ? -.28 : .28), y0 = 2.71, y1 = 2.99, u = Math.max(-2.64, Math.min(-1.64, a)), v = Math.max(-2.64, Math.min(-1.64, b)); if (Math.abs(u - v) > .02) B.tube('straw', [-21.05, y0 + (y1 - y0) * (u - a) / (b - a), u], [-21.05, y0 + (y1 - y0) * (v - a) / (b - a), v], .005, .005, 4); } });
   // 둥근 유리 온실
   const { cx, cz, r, a } = BAY; withCut({ y: [[2.0, UP]] }, () => { B.arc(g, cx, cz, 0, r, -a, a, 0, .58, 14).arc(g, cx, cz, r - .16, r, -a, a, .58, 1.0, 14).arc('white', cx, cz, r - .15, r + .02, -a, a, 1.0, 1.1, 14).arc('glass', cx, cz, r - .06, r - .05, -a, a, 1.1, 2.72, 14).arc('white', cx, cz, r - .13, r + .01, -a, a, 2.68, 2.82, 14).arc('white', cx, cz, r - .15, r, -a, a, 2.82, T, 14);
-  for (const t of [-a + .02, -.36, .36, a - .02]) B.obox('white', cx + Math.cos(t) * (r - .06), 1.9, cz + Math.sin(t) * (r - .06), .12, 1.7, .09, -t); }); for (const t of [-a + .02, -.36, .36, a - .02]) B.obox('white', cx + Math.cos(t) * (r - .06), 2.55, cz + Math.sin(t) * (r - .06), .12, .9, .09, -t);
+  for (const t of [-a + .02, -.36, .36, a - .02]) B.obox('white', cx + Math.cos(t) * (r - .06), 1.9, cz + Math.sin(t) * (r - .06), .12, 1.7, .09, -t); }); withCut(Y0, () => { for (const t of [-a + .02, -.36, .36, a - .02]) B.obox('white', cx + Math.cos(t) * (r - .06), 2.55, cz + Math.sin(t) * (r - .06), .12, .9, .09, -t); });
   // 지붕 슬래브 + 처마(루버 천장)
-  B.box('roof', -31.95, T, -6.12, -21, H, 6.35).box('roof', -27.65, T, 6.35, -21, H, 9.15).box('roof', -21, T, -1.27, -20, H, 3.67).arc('roof', cx, cz, 0, r + .3, -a, a, T + .02, H, 16);
-  B.arc('soffit', cx, cz, r - .1, r + .62, -a, a, T - .03, T + .01, 16, false);
+  B.box('roof', -31.95, T, -6.12, -21, H, 6.35).box('roof', -27.65, T, 6.35, -21, H, 9.15).box('roof', -21, T, -1.27, -20, H, 3.67); withCut(Y0, () => B.arc('roof', cx, cz, 0, r + .3, -a, a, T + .02, H, 16));
+  withCut(Y0, () => B.arc('soffit', cx, cz, r - .1, r + .62, -a, a, T - .03, T + .01, 16, false));
   B.box('soffit', -21, T - .03, -6.7, -19.5, T, -1.27, false).box('soffit', -21, T - .03, 3.67, -20.1, T, 9.6, false).box('soffit', -32, T - .03, -6.7, -21, T, -6.12, false);
   const corn = (x0, z0, x1, z1) => B.box('white', x0, T, z0, x1, T + .2, z1).box('white', x0 - .03, T + .2, z0 - .03, x1 + .03, T + .36, z1 + .03);
-  corn(-21, -6.7, -19.5, -1.27); corn(-21, 3.67, -20.1, 9.6); corn(-32, -6.7, -21, -6.12); B.arc('white', cx, cz, r - .05, r + .6, -a, a, T, T + .2, 18, false).arc('white', cx, cz, r - .05, r + .66, -a, a, T + .2, T + .36, 18, false);
+  corn(-21, -6.7, -19.5, -1.27); corn(-21, 3.67, -20.1, 9.6); corn(-32, -6.7, -21, -6.12); withCut(Y0, () => B.arc('white', cx, cz, r - .05, r + .6, -a, a, T, T + .2, 18, false).arc('white', cx, cz, r - .05, r + .66, -a, a, T + .2, T + .36, 18, false));
   // 현관 위 기와 지붕
   const y0 = T + .36, slope = (x) => y0 + .02 + (-19.4 - x) * .55, ang = Math.atan(.55);
   B.quad('tileRoof', [-19.4, slope(-19.4), -1.2], [-19.4, slope(-19.4), -6.8], [-21.1, slope(-21.1), -6.8], [-21.1, slope(-21.1), -1.2]); const L = 1.7 / Math.cos(ang);
@@ -209,8 +214,8 @@ function house(B) {
   [['blue', -3.05], ['blue', -2.94], ['red', -3.3], ['red', -3.42], ['black', -3.7], ['black', -3.58]].forEach(([k, z], i) => B.ball(k, -20.3 + (i % 3) * .1, .64, z, .13, .05, .045));
   // 옥상 난간
   const top = 4.2; const par = (x0, z0, x1, z1, o = 'cream') => { B.box('green', x0, H, z0, x1, top, z1).box('green', x0 - .02, top, z0 - .02, x1 + .02, top + .04, z1 + .02, false); };
-  par(-31.95, -6.12, -21.1, -6); par(-31.95, -6, -31.8, 2.05); par(-31.95, 3.15, -31.8, 6.35); par(-31.95, 6.2, -27.5, 6.35); par(-27.65, 6.35, -27.5, 9.15); par(-27.65, 9, -21, 9.15); par(-21.12, -6, -21, -1.25);
-  B.arc('brick', cx, cz, r + .3, r + .42, -a, a, T + .36, top, 18).arc('green', cx, cz, r + .24, r + .3, -a, a, H, top, 18).arc('capWhite', cx, cz, r + .2, r + .47, -a, a, top, top + .05, 18, false);
+  par(-31.95, -6.12, -21.1, -6); par(-31.95, -6, -31.8, 3.15); par(-31.95, 4.395, -31.8, 6.35); par(-31.95, 6.2, -27.5, 6.35); par(-27.65, 6.35, -27.5, 9.15); par(-27.65, 9, -21, 9.15); par(-21.12, -6, -21, -1.25);
+  withCut(Y0, () => B.arc('brick', cx, cz, r + .3, r + .42, -a, a, T + .36, top, 18).arc('green', cx, cz, r + .24, r + .3, -a, a, H, top, 18).arc('capWhite', cx, cz, r + .2, r + .47, -a, a, top, top + .05, 18, false));
   B.box('brick', -21, T + .36, 3.6, -20.3, top, 3.75).box('brick', -20.42, T + .36, 3.7, -20.3, top, 9.4).box('brick', -21, T + .36, 9.25, -20.3, top, 9.4).box('green', -21, H, 3.75, -20.42, H + .02, 9.25).box('green', -20.47, H, 3.75, -20.42, top, 9.25, false).box('capWhite', -20.46, top, 3.6, -20.26, top + .05, 9.44, false); B.box('brick', -21.1, T + .36, -1.25, -20, top, -1.13);
   // 남쪽·서쪽 처마 띠 (초록)
   B.box('green', -28, T, 9.15, -21, H + .02, 9.5).box('cream', -28, T - .06, 9.15, -21, T, 9.45, false);
@@ -229,7 +234,8 @@ function roofTop(B) {
 }
 
 // ───────── 서쪽: 옥상 계단, 뒤란 ─────────
-function westSide(B) {
+function westSide(B) { withCut({ x: [[-31.95, -31.7, .15, 1], [-31.7, -28.77, 2.53, 1], [-28.77, -27.65, .12, 1], [-26.5, -25, 0, 1]], z: [[3.2, 4.1, .15], [5.3, 6.35, .14], [9.3, 10.2, 1.66]] }, () => west(B)); }
+function west(B) {
   const H = HT, n = 20, x0 = -33.0, x1 = -31.95, zs = -4, ze = 2.05, dz = (ze - zs) / n, dy = H / n;
   const pts = [[zs, 0]]; for (let i = 0; i < n; i++) { pts.push([zs + i * dz, (i + 1) * dy], [zs + (i + 1) * dz, (i + 1) * dy]); solid(x0, i ? i * dy - .1 : 0, zs + i * dz, x1, (i + 1) * dy, ze); } pts.push([ze, 0]); B.extrudeX('green', x0, x1, pts);
   B.box('cream', x0 - .01, 0, -1.2, x0 + .02, 1.25, ze, false); B.box('greenDk', x0, 0, ze, x1, H, 3.15);
@@ -243,8 +249,8 @@ function westSide(B) {
   for (const z of [4.4, 7.2, 10]) B.box('steel', -34.05, 0, z - .05, -33.93, 2.6, z + .05); B.box('steel', -28, 0, 9.95, -27.9, 2.6, 10.05); for (const z of [5.5, 8.4]) B.geo('glass', cone(.04, .35), -34.05, 2.35, z, 0, PI);
   // 뒷문과 디딤돌, 앵글 선반, 가스통
   B.box('woodDark', -31.99, .5, 4.3, -31.95, 2.35, 5.2, false).box('wood', -32.0, .55, 4.36, -31.97, 2.3, 5.14, false).box('cream', -32.5, 0, 4.1, -31.95, .4, 5.4).box('plank', -32.48, .4, 4.2, -32.05, .44, 5.25, false);
-  for (const [x, z] of [[-32.45, 5.7], [-32, 5.7], [-32.45, 6.6], [-32, 6.6]]) B.tube('black', [x, 0, z], [x, 1.9, z], .02, .02, 4); for (const y of [.2, .75, 1.15, 1.5, 1.85]) B.box(y < 1.4 && y > .3 ? 'grey' : 'black', -32.47, y, 5.68, -31.98, y + .03, 6.62, false); solid(-32.47, 0, 5.68, -31.98, 1.9, 6.62);
-  for (const z of [3.42, 3.78]) { B.cyl('grey', -32.2, .03, z, .16, .16, .95, 18).ball('grey', -32.2, .98, z, .16, .08).cyl('grey', -32.2, 1.03, z, .08, .08, .1, 12); solid(-32.36, 0, z - .16, -32.04, 1.05, z + .16); } B.win('z', -31.98, 3.4, 4.0, 1.55, 1.85, 2, 'white', 'darkGlass', .03);
+  for (const [x, z] of [[-34.87, 5.7], [-34.42, 5.7], [-34.87, 6.6], [-34.42, 6.6]]) B.tube('black', [x, 0, z], [x, 1.9, z], .02, .02, 4); for (const y of [.2, .75, 1.15, 1.5, 1.85]) B.box(y < 1.4 && y > .3 ? 'grey' : 'black', -34.89, y, 5.68, -34.4, y + .03, 6.62, false); solid(-34.89, 0, 5.68, -34.4, 1.9, 6.62);
+  for (const z of [5.0, 5.36]) { B.cyl('grey', -34.6, .03, z, .16, .16, .95, 18).ball('grey', -34.6, .98, z, .16, .08).cyl('grey', -34.6, 1.03, z, .08, .08, .1, 12); solid(-34.76, 0, z - .16, -34.44, 1.05, z + .16); }
   tree(B, 'barkDark', -34.45, 0, 2.6, { h: 5.6, r: .22, seed: 77, spread: .95, crook: .7, depth: 5, trunk: .42 }); solid(-34.68, 0, 2.4, -34.22, 2.5, 2.8);
   // 칠 벗겨진 평상 + 말린 나물
   const R = rng(12); for (let i = 0; i < 9; i++) B.box(i % 3 ? 'plank' : 'skyTin', -31.7 + i * .16, .5, 7.2, -31.57 + i * .16, .54, 9.2, false); for (let i = 0; i < 3; i++) B.box('skyTin', -30.1 + i * .45, .62, 7.0, -29.67 + i * .45, .66, 9.3, false);
