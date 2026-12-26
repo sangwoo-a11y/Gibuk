@@ -24,11 +24,11 @@ const DEF = {
   yard: ['yard', 6.5, 6.5, 0xf2ece2, .97], roof: ['roof', 4, 4, 0xe6fff4, .85], stub: ['stubble', 3, 3, 0xffffff, 1],
   litter: ['litter', 2.2, 2.2, 0xffffff, 1], granite: ['granite', 1, 1, 0xffffff, .6], asphalt: ['asphalt', 4, 4, 0xffffff, .95],
   lane: ['yard', 6.5, 6.5, 0xffffff, .97], laminate: ['laminate', 1.6, 1.6, 0xfff2dc, .45], jangpan: ['jangpan', 2, 2, 0xffffff, .5],
-  wallpaper: ['wallpaper', 1.6, 1.6, 0xf6f8ff, .95], paper: ['paper', 1.6, 1.6, 0xf8faff, .95], floral: ['floralceil', 1.6, 1.6, 0xffffff, .95],
-  ceil: ['ceil', 1.2, 1.2, 0xffffff, .95, { emissive: 0x3a3c42 }], bark: ['bark', .7, .7, 0xffffff, 1], barkDark: ['bark', .7, .7, 0x8d8279, 1],
+  wallpaper: ['wallpaper', 1.6, 1.6, 0xf6f8ff, .95], paper: ['paper', 1.6, 1.6, 0xf8faff, .95], floral: ['floralceil', 1.6, 1.6, 0xffffff, .95, { emissive: 0x5c5e64 }],
+  ceil: ['ceil', 1.2, 1.2, 0xffffff, .95, { emissive: 0x56585c }], bark: ['bark', .7, .7, 0xffffff, 1], barkDark: ['bark', .7, .7, 0x8d8279, 1],
   tile: ['bathtile', 1, .33, 0xffffff, .3], wood: ['wood', .9, 1.3, 0xffffff, .5], woodRed: ['wood', .9, 1.3, 0x9c4a35, .4],
   tableW: ['wood', .9, 1.3, 0xb98a63, .75], woodDark: ['wood', .9, 1.3, 0x7a5238, .55], plank: ['wood', .9, 1.3, 0xd8b98e, .9], tileFloor: ['bathtile', 1.2, .4, 0xd9b27e, .5],
-  tilePink: ['bathtile', 1, .33, 0xb87a78, .5],
+  tilePink: ['bathtile', 1, .33, 0xe2aaa4, .5],
   green: [0, 1, 1, 0x1f9468, .8], greenDk: [0, 1, 1, 0x17724f, .85], white: [0, 1, 1, 0xf1f0ea, .6], capWhite: [0, 1, 1, 0xdedcd3, .85],
   ivory: [0, 1, 1, 0xe3e3d2, .6], steel: [0, 1, 1, 0x767b8c, .5, { metalness: .3 }], chrome: [0, 1, 1, 0xd5d8dc, .18, { metalness: .95 }],
   black: [0, 1, 1, 0x1b1b1d, .5], leather: [0, 1, 1, 0x3a3433, .42], rubber: [0, 1, 1, 0x202022, .9], grey: [0, 1, 1, 0x8b8f93, .7],
@@ -68,7 +68,7 @@ const rank = k => { if (BASE.has(k)) return 0; const i = RANK.findIndex(r => r &
 export const mats = {};
 export function mat(k) {
   if (mats[k]) return mats[k];
-  if (k.startsWith('@')) return mats[k] = new THREE.MeshStandardMaterial({ map: tex(k.slice(1)), roughness: .6, polygonOffset: true, polygonOffsetUnits: -9 });
+  if (k.startsWith('@')) { const m = mats[k] = new THREE.MeshStandardMaterial({ map: tex(k.slice(1)), roughness: .6, polygonOffset: true, polygonOffsetUnits: -9 }); if (k === '@door') m.color.setRGB(1.6, 1.5, 1.35); return m; }
   const d = DEF[k]; if (!d) throw new Error('재질 없음: ' + k);
   const o = { ...(d[5] || {}) }, bump = o.bump; delete o.bump;
   const m = mats[k] = new THREE.MeshStandardMaterial({ color: d[3], roughness: d[4], ...o });
