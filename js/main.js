@@ -207,7 +207,7 @@ function frame(dt) {
   TH.stepThings(dt); if (TH.hold.it) arms.forEach(a => { a.rotation.x = 1.05; });
   inG.visible = nearHome(); mirrors(inside); renderer.render(scene, cam);
 }
-function hud() { $('dot').hidden = P.third; $('jump').hidden = P.bike; $('run').textContent = P.car || P.bike ? '빠르게' : '달리기'; tgt = target(); $('act').hidden = !tgt; if (tgt) $('act').textContent = (touch ? '' : 'E  ') + tgt.label; $('dot').classList.toggle('hot', !!(tgt?.th || tgt?.door)); $('act2').hidden = !(P.car || TH.hold.it); $('act2').textContent = (touch ? '' : 'F  ') + (P.car ? '경적' : '던지기'); $('where').textContent = where(); $('spd').hidden = !P.car; if (P.car) $('spd').textContent = Math.round(Math.abs(carAt.v) * 3.6) + ' km/h' + (carAt.v < -.3 ? ' 후진' : ''); mini(); }
+function hud() { $('dot').hidden = P.third; $('jump').hidden = P.bike; $('run').textContent = P.car || P.bike ? '빠르게' : '달리기'; tgt = target(); $('act').hidden = !tgt; if (tgt) $('act').textContent = tgt.label; $('dot').classList.toggle('hot', !!(tgt?.th || tgt?.door)); $('act2').hidden = !(P.car || TH.hold.it); $('act2').textContent = P.car ? '경적' : '던지기'; $('where').textContent = where(); $('spd').hidden = !P.car; if (P.car) $('spd').textContent = Math.round(Math.abs(carAt.v) * 3.6) + ' km/h' + (carAt.v < -.3 ? ' 후진' : ''); mini(); }
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - T0) / 1000 || .016); T0 = t; if (started) step(dt); fc++; ft += dt; frame(dt); if (fc % 6 === 0) hud(); if (fc === 90 && !Q.has('shot')) { if (ft / 90 > .03 && pr > .8) { pr *= .75; size(); } fc = 0; ft = 0; } }
 
 // ── 시작 ──
