@@ -25,6 +25,7 @@ export function play(name, p, a = 0) {
   else if (name === 'clack') for (let i = 0; i < 5; i++) { const q = t + i * .045 + Math.random() * .02; tone(760 + Math.random() * 500, q, .06, .16 * v, 'triangle'); hiss(q, .03, .16 * v, 1900, 2); }
   else if (name === 'step') { tone(420, t, .07, .2 * v, 'triangle', 300); }
   else if (name === 'win') [60, 64, 67, 72].forEach((n, i) => tone(440 * 2 ** ((n - 69) / 12), t + i * .14, .6, .2 * v, 'triangle'));
+  else if (name === 'pop') tone(620, t, .09, .22 * v, 'sine', 880);
   else if (name === 'take') hiss(t, .09, .1 * v, 1500, .8, 800);
 }
 // 계속 나는 소리. set(크기) 로 켜고 끈다
