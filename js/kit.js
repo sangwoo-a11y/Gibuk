@@ -33,8 +33,8 @@ const DEF = {
   ivory: [0, 1, 1, 0xe3e3d2, .6], steel: [0, 1, 1, 0x767b8c, .5, { metalness: .3 }], chrome: [0, 1, 1, 0xd5d8dc, .18, { metalness: .95 }],
   black: [0, 1, 1, 0x1b1b1d, .5], leather: [0, 1, 1, 0x3a3433, .42], rubber: [0, 1, 1, 0x202022, .9], grey: [0, 1, 1, 0x8b8f93, .7],
   soffit: ['wood', .15, 3, 0xa35a34, .5], conc: [0, 1, 1, 0xa29d91, 1], concDark: [0, 1, 1, 0x6d6a62, 1], ladder: [0, 1, 1, 0xb9bdc0, .4, { metalness: .6 }],
-  rust: [0, 1, 1, 0x7c8078, .8], blueTin: [0, 1, 1, 0x3f7fc4, .55], blueRoof: [0, 1, 1, 0x2f74c8, .45], greyTin: [0, 1, 1, 0x9aa09b, .5], oliveTin: [0, 1, 1, 0x6e7550, .6],
-  skyTin: [0, 1, 1, 0x7db4dd, .55], siding: [0, 1, 1, 0xeeebe0, .7], brownSide: [0, 1, 1, 0x3c2a24, .75], tanSide: [0, 1, 1, 0xb67a4c, .75], orangeWall: [0, 1, 1, 0xe9c193, .9],
+  rust: [0, 1, 1, 0x7c8078, .8], blueTin: [0, 1, 1, 0x3f7fc4, .55], blueRoof: [0, 1, 1, 0x3b73b4, .45], greyTin: [0, 1, 1, 0x9aa09b, .5], oliveTin: [0, 1, 1, 0x6e7550, .6],
+  skyTin: [0, 1, 1, 0x7db4dd, .55], siding: [0, 1, 1, 0xeeebe0, .7], brownSide: [0, 1, 1, 0x3c2a24, .75], tanSide: [0, 1, 1, 0xb67a4c, .75], orangeTin: [0, 1, 1, 0xd9824f, .55], mint2: [0, 1, 1, 0x5fae78, .6], thatch: [0, 1, 1, 0x8a7a62, .95], tileDark: [0, 1, 1, 0x55443f, .6], bump2: [0, 1, 1, 0xcdb690, .9], orangeWall: [0, 1, 1, 0xe9c193, .9],
   tileRoof: [0, 1, 1, 0x8a4a34, .5], tileRoofO: [0, 1, 1, 0xb25a37, .7], tealRoof: [0, 1, 1, 0x2b8f94, .5], blackTile: [0, 1, 1, 0x34363a, .6], stoneWall: ['litter', .9, .9, 0xe6e4de, 1], net: [0, 1, 1, 0x3c78c8, .9, { transparent: true, opacity: .42, side: 2, depthWrite: false }], shade: [0, 1, 1, 0x1f4a36, .95, { side: 2 }], bank: ['stubble', 5, 5, 0xc9c39a, 1], slate: [0, 1, 1, 0x5d5c5b, .9], greenTin: [0, 1, 1, 0x2d7a5a, .55],
   yellow: [0, 1, 1, 0xf0b41c, .55], orange: [0, 1, 1, 0xdd5a26, .55], red: [0, 1, 1, 0xb92e2a, .55], pink: [0, 1, 1, 0xe08ea4, .85], blue: [0, 1, 1, 0x1f55b8, .55], sky: [0, 1, 1, 0x9fd0e2, .85], purple: [0, 1, 1, 0x5a3364, .85],
   teal: [0, 1, 1, 0x1c7f66, .85], mint: [0, 1, 1, 0x7fb09c, .45], onggi: [0, 1, 1, 0x3c241d, .22], onggiLid: [0, 1, 1, 0x4a2f25, .3], navy: [0, 1, 1, 0x1f2f4c, .7], sack: [0, 1, 1, 0xdedbd2, .9], sackGreen: [0, 1, 1, 0xa9cfa0, .9],
@@ -83,7 +83,18 @@ export function cutAt(a, v) { let d = 0; for (const [b, g] of CUT[a] || []) if (
 export const solids = [];
 export function solid(x0, y0, z0, x1, y1, z1) {
   x0 = cutAt('x', x0); x1 = cutAt('x', x1); y0 = cutAt('y', y0); y1 = cutAt('y', y1); z0 = cutAt('z', z0); z1 = cutAt('z', z1);
+  if (FR) return solidR((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(z1 - z0), 0, y0, y1);
   const s = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, z0: Math.min(z0, z1), z1: Math.max(z0, z1), on: true }; solids.push(s); return s; }
+// 돌아간 좌표계(마을)와 돌아간 상자. r = 상자 중심·반폭·회전, x0…z1 은 바깥 네모
+let FR = null;
+export function inFrame(f, fn) { const o = FR; FR = f; try { return fn(); } finally { FR = o; } }
+export function solidR(cx, cz, w, d, ry, y0, y1) {
+  if (FR) { const c = Math.cos(FR.a), s = Math.sin(FR.a); [cx, cz] = [FR.x + cx * c + cz * s, FR.z - cx * s + cz * c]; ry += FR.a; }
+  const c = Math.cos(ry), n = Math.sin(ry), hw = w / 2, hd = d / 2, X = Math.abs(hw * c) + Math.abs(hd * n), Z = Math.abs(hw * n) + Math.abs(hd * c);
+  const s = { x0: cx - X, x1: cx + X, z0: cz - Z, z1: cz + Z, y0, y1, on: true, r: { cx, cz, c, s: n, hw, hd } }; solids.push(s); return s;
+}
+export function toBox(s, x, z) { const r = s.r, a = x - r.cx, b = z - r.cz; return [a * r.c - b * r.s, a * r.s + b * r.c]; } // 세계 → 상자
+export function inBox(s, x, z, m) { if (x <= s.x0 - m || x >= s.x1 + m || z <= s.z0 - m || z >= s.z1 + m) return false; if (!s.r) return true; const [u, v] = toBox(s, x, z); return Math.abs(u) < s.r.hw + m && Math.abs(v) < s.r.hd + m; }
 
 const V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
 export class Builder {
