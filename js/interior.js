@@ -44,8 +44,8 @@ function shell(B) {
   for (const [a, b, c, d] of [[LW, -.94, LW + .014, .05], [LW, 2.63, LW + .014, LS], [-24.24, LS - .014, E, LS], [V, LN, E, LN + .014], [X0, HN, X0 + .014, -2.02], [-24.33, HN, V, HN + .014]]) B.box('woodRed', a, y, b, c, y + .1, d, false);
 }
 
-const R0 = rng(4);
-function leafs(B, x, z, y0, h, n, s, k = 'leaf') { const R = R0; for (let i = 0; i < n; i++) { const q = R() * 6.28, d = R() * s, yy = y0 + h * (.3 + R() * .7), L = .09 + R() * .1; B.quad(k, [x + Math.cos(q) * d, yy, z + Math.sin(q) * d], [x + Math.cos(q + .35) * (d + L * .6), yy + .02, z + Math.sin(q + .35) * (d + L * .6)], [x + Math.cos(q) * (d + L * 1.5), yy - .04, z + Math.sin(q) * (d + L * 1.5)], [x + Math.cos(q - .35) * (d + L * .6), yy + .02, z + Math.sin(q - .35) * (d + L * .6)]); } for (let i = 0; i < 6; i++) B.tube('herb', [x, y0, z], [x + (R() - .5) * s, y0 + h * .9, z + (R() - .5) * s], .008, .005, 4); }
+const R0 = rng(4), CAP = 2.47, cap = ([x, y, z], r = CAP) => { const d = Math.hypot(x - BAY.cx, z - BAY.cz); return d > r ? [BAY.cx + (x - BAY.cx) * r / d, y, BAY.cz + (z - BAY.cz) * r / d] : [x, y, z]; }; // 온실 유리 안쪽으로
+function leafs(B, x, z, y0, h, n, s, k = 'leaf', fit = q => q) { const R = R0; for (let i = 0; i < n; i++) { const q = R() * 6.28, d = R() * s, yy = y0 + h * (.3 + R() * .7), L = .09 + R() * .1; B.quad(k, ...[[x + Math.cos(q) * d, yy, z + Math.sin(q) * d], [x + Math.cos(q + .35) * (d + L * .6), yy + .02, z + Math.sin(q + .35) * (d + L * .6)], [x + Math.cos(q) * (d + L * 1.5), yy - .04, z + Math.sin(q) * (d + L * 1.5)], [x + Math.cos(q - .35) * (d + L * .6), yy + .02, z + Math.sin(q - .35) * (d + L * .6)]].map(q => fit(q))); } for (let i = 0; i < 6; i++) B.tube('herb', [x, y0, z], fit([x + (R() - .5) * s, y0 + h * .9, z + (R() - .5) * s]), .008, .005, 4); }
 function sunroom(B, doors) {
   const { cx, cz, r, a } = BAY, y = F - .012, z0 = cz - Math.sin(a) * r, z1 = cz + Math.sin(a) * r, R = rng(4);
   B.arc('tileFloor', cx, cz, 0, r - .16, -a, a, .5, y, 14, false).arc('tileFloor', cx, cz, r - .19, r - .161, -a, a, y, 1.0, 14, false).box('tileFloor', E, .57, z0, -20, y, z1, false); solid(E, 0, z0, -18.9, y, z1); B.arc('white', cx, cz, 0, r - .1, -a, a, C + .006, C + .024, 14, false);
@@ -54,17 +54,25 @@ function sunroom(B, doors) {
   B.win('z', -20.04, .2, 1.5, F + .02, 2.94, 1, 'white', 'glass', .032).cyl('white', E - .03, 2.8, .85, .05, .05, .01, 8);
   for (const [a, b, d, n] of [[-1, .255, 1, '온실 문 (북쪽)'], [1.445, 2.7, -1, '온실 문 (남쪽)']]) doors.slide({ x0: -20.14, x1: -20.08, z0: a, z1: b, y0: F + .02, y1: 2.94, dz: d * 1.19, label: n, make: q => { q.win('z', -20.11, a, b, F + .02, 2.94, 1, 'white', 'glass', .03); const h = d > 0 ? a + .1 : b - .1; for (const s of [-1, 1]) q.box('grey', -20.11 + s * .032 - .008, F + .95, h - .015, -20.11 + s * .032 + .008, F + 1.2, h + .015, false); } });
   // 화분들
-  B.box('wood', -19.3, .85, .2, -19.02, .89, 1.5, false).box('wood', -19.3, .57, .25, -19.02, .85, .3, false).box('wood', -19.3, .57, 1.4, -19.02, .85, 1.45, false);
-  for (const [x, z, y0, k, h, s, n] of [[-19.4, -.35, y, 'navy', .95, .3, 46], [-19.2, -.7, y, 'woodRed', .5, .15, 30], [-19.16, .4, .89, 'white', .45, .16, 24], [-19.16, .8, .89, 'black', .4, .18, 24], [-19.14, 1.25, .89, 'white', .6, .2, 16]]) { B.cyl(k, x, y0, z, .1, .14, .2, 16); leafs(B, x, z, y0 + .2, h, n, s); }
-  B.lathe('woodRed', [[.1, 0], [.2, .08], [.22, .16], [.17, .2]], -19.35, y, 1.75, 1, 20); leafs(B, -19.35, 1.75, y + .2, .4, 50, .18, 'herb'); for (let i = 0; i < 34; i++) { const q = R() * 6.28, d = R() * .25; B.ball(i % 5 ? 'mum' : 'leafDry', -19.35 + Math.cos(q) * d, y + .45 + R() * .28, 1.75 + Math.sin(q) * d, .035, .025, .035, 7); }
-  for (let i = 0; i < 7; i++) B.ball('flower', -19.45 + R() * .25, 1.35 + R() * .25, -.55 + R() * .5, .04); for (let i = 0; i < 8; i++) B.ball('mum', -19.2 + R() * .15, 1.35 + R() * .3, .3 + R() * .5, .03);
-  B.box('navy', -19.95, y, .45, -19.4, y + .012, 1.45, false).box('white', -19.55, y, .25, -19.4, y + .13, .65, false).cyl('straw', -19.75, y, -1.12, .16, .08, .1, 20);
+  B.box('wood', -19.46, .85, .2, -19.18, .89, 1.5, false).box('wood', -19.46, .57, .25, -19.18, .85, .3, false).box('wood', -19.46, .57, 1.4, -19.18, .85, 1.45, false);
+  for (const [x, z, y0, k, h, s, n] of [[-19.5, -.2, y, 'navy', .95, .3, 46], [-19.78, -.58, y, 'woodRed', .5, .15, 30], [-19.32, .4, .89, 'white', .45, .16, 24], [-19.32, .8, .89, 'black', .4, .18, 24], [-19.32, 1.25, .89, 'white', .6, .2, 16]]) { B.cyl(k, x, y0, z, .1, .14, .2, 16); leafs(B, x, z, y0 + .2, h, n, s, 'leaf', cap); }
+  B.lathe('woodRed', [[.1, 0], [.2, .08], [.22, .16], [.17, .2]], -19.5, y, 1.74, 1, 20); leafs(B, -19.5, 1.74, y + .2, .4, 50, .18, 'herb', cap); for (let i = 0; i < 34; i++) { const q = R() * 6.28, d = R() * .25; B.ball(i % 5 ? 'mum' : 'leafDry', ...cap([-19.5 + Math.cos(q) * d, y + .45 + R() * .28, 1.74 + Math.sin(q) * d], 2.43), .035, .025, .035, 7); }
+  for (let i = 0; i < 7; i++) B.ball('flower', ...cap([-19.65 + R() * .3, 1.35 + R() * .25, -.42 + R() * .45], 2.42), .04); for (let i = 0; i < 8; i++) B.ball('mum', -19.36 + R() * .15, 1.35 + R() * .3, .3 + R() * .5, .03);
+  B.box('navy', -19.95, y, .45, -19.4, y + .012, 1.45, false).box('white', -19.64, y, .25, -19.49, y + .13, .65, false).cyl('straw', -19.98, y, -.86, .16, .08, .1, 20);
   // 빨래 건조대
   for (const z of [.6, 1.15]) B.tube('chrome', [-19.95, y, z], [-19.6, 1.55, z], .012).tube('chrome', [-19.6, y, z], [-19.95, 1.55, z], .012); for (let i = 0; i < 6; i++) B.tube('chrome', [-19.95 + i * .07, 1.55, 0.6], [-19.95 + i * .07, 1.55, 1.15], .006); B.tube('chrome', [-19.95, 1.55, .6], [-19.6, 1.55, .6], .012).tube('chrome', [-19.95, 1.55, 1.15], [-19.6, 1.55, 1.15], .012);
   ['black', 'purple', 'teal', 'stone', 'teal', 'black'].forEach((k, i) => B.obox(k, -19.95 + i * .07, 1.28, 0.75 + (i % 3) * .13, .02, .52, .26, .05));
 }
 
-export function chair(B, x, z, ry) { const c = Math.cos(ry), s = Math.sin(ry), P = (u, y, v) => [x + u * c + v * s, F + y, z - u * s + v * c]; for (let i = 0; i < 6; i++) B.obox('woodDark', ...P(-.19 + i * .076, .42, 0), .066, .025, .42, ry); for (const [u, v] of [[-.21, -.2], [.21, -.2], [-.21, .2], [.21, .2]]) B.tube('woodDark', P(u, 0, v), P(u, v > 0 ? .72 : .42, v), .025, .025, 4); for (let i = 0; i < 8; i++) { const a = PI * i / 8, b = PI * (i + 1) / 8; B.tube('woodDark', P(Math.cos(a) * .27, .72, Math.sin(a) * .26), P(Math.cos(b) * .27, .72, Math.sin(b) * .26), .03, .03, 6); } solid(x - .22, F, z - .22, x + .22, F + .45, z + .22); }
+// 둥근 등받이 의자: 바닥 고리에서 올라온 살들이 말굽 모양 윗테를 받친다. v+ 쪽이 등
+export function chair(B, x, z, ry) {
+  const c = Math.cos(ry), s = Math.sin(ry), k = 'chairW', P = (u, y, v) => [x + u * c + v * s, F + y, z - u * s + v * c], ang = d => d * Math.PI / 180;
+  B.geo(k, new THREE.TorusGeometry(.225, .02, 8, 40), ...P(0, .075, 0), ry, Math.PI / 2, 0, [1, 1, 1.3]).geo(k, new THREE.TorusGeometry(.262, .02, 10, 36, ang(230)), ...P(0, .735, 0), ry, Math.PI / 2, ang(-25), [1, 1, 1.25]);
+  for (const d of [-25, 205]) B.ball(k, ...P(Math.cos(ang(d)) * .262, .735, Math.sin(ang(d)) * .262), .02, .025, .02);
+  for (const [d, w, t] of [[-25, .05, .026], [205, .05, .026], [30, .04, .018], [60, .04, .018], [90, .04, .018], [120, .04, .018], [150, .04, .018]]) { const a = ang(d), r = .247; B.obox(k, ...P(Math.cos(a) * r, .405, Math.sin(a) * r), w, .66, t, ry + Math.PI / 2 - a, .055); }
+  B.geo(k, new THREE.TorusGeometry(.222, .016, 8, 40), ...P(0, .405, 0), ry, Math.PI / 2); for (let i = -3; i <= 3; i++) { const u = i * .06; B.pad(k, ...P(u, .43, 0), .052, .022, 2 * Math.sqrt(.23 * .23 - u * u), ry, 0, 0, .007); }
+  for (const d of [45, 135, 225, 315]) B.ball('black', ...P(Math.cos(ang(d)) * .225, .027, Math.sin(ang(d)) * .225), .02, .027, .027); solid(x - .22, F, z - .22, x + .22, F + .45, z + .22);
+}
 const photo = (B, x, y, z, w, h, k = 'woodDark') => B.obox(k, x, y + h / 2, z, w, h, .02, .1, .12).obox('sack', x, y + h / 2, z - .014, w * .8, h * .8, .012, .1, .12); // 사진 자리는 얼굴 없이 빈 액자로 둠
 
 function living(B) {
@@ -89,8 +97,11 @@ function living(B) {
   // 에어컨, 책 더미
   B.cyl('white', -20.52, y, -.97, .2, .2, 1.85, 24); for (const h of [1.05, 1.42]) B.geo('grey', new THREE.CylinderGeometry(.13, .13, .012, 28), -20.62, y + h, -.79, -.5, PI / 2).geo('white', new THREE.CylinderGeometry(.115, .115, .016, 28), -20.62, y + h, -.79, -.5, PI / 2); solid(-20.72, 0, LN, -20.3, y + 1.8, -.76);
   // 안락의자와 발받침
-  { const x = -20.8, z = .85; B.cyl('black', x, y, z, .28, .28, .03, 24).cyl('black', x, y + .03, z, .035, .035, .3).obox('leather', x, y + .4, z, .54, .14, .54, -.6).obox('leather', x + .17, y + .76, z - .13, .14, .7, .52, -.6, 0, -.22); for (const s of [-1, 1]) B.obox('leather', x + s * .17, y + .54, z + s * .26, .48, .08, .08, -.6); solid(x - .28, 0, z - .28, x + .28, y + .5, z + .28); }
-  B.cyl('black', -22.15, y, 1.05, .2, .2, .03, 24).ring('black', -22.15, y + .2, 1.05, .15, .02, .5).obox('leather', -22.15, y + .4, 1.05, .5, .1, .38, .3); solid(-22.35, 0, .85, -21.95, y + .4, 1.25);
+  { const x = -20.85, z = .85, a = .5, c = Math.cos(a), n = Math.sin(a), k = 'leather', P = (u, h, v) => [x + u * c + v * n, y + h, z - u * n + v * c]; // u+ 등 쪽, 텔레비전을 본다
+    B.geo('black', new THREE.TorusGeometry(.27, .028, 8, 40), ...P(0, .03, 0), a, Math.PI / 2).cyl('black', x, y + .02, z, .05, .035, .3, 16); for (const t of [.6, 2.17]) B.path('black', [-1, -.6, 0, .6, 1].map(q => P(Math.cos(t) * q * .27, .035 + .09 * (1 - q * q), Math.sin(t) * q * .27)), .022, 8);
+    B.pad(k, ...P(-.03, .37, 0), .58, .16, .52, a, 0, .06, .07).pad(k, ...P(-.05, .45, 0), .5, .08, .47, a, 0, .06, .04).pad(k, ...P(.27, .66, 0), .17, .5, .54, a, 0, -.26, .08).pad(k, ...P(.235, .6, 0), .13, .3, .44, a, 0, -.26, .06).pad(k, ...P(.355, 1.0, 0), .15, .28, .46, a, 0, -.2, .07);
+    for (const s of [-1, 1]) B.pad(k, ...P(.02, .44, s * .32), .5, .26, .09, a, 0, 0, .04).pad(k, ...P(-.02, .59, s * .325), .56, .1, .14, a, 0, .05, .048); solid(x - .33, 0, z - .33, x + .33, y + .5, z + .33); }
+  { const x = -22.15, z = 1.05, a = .3; B.geo('black', new THREE.TorusGeometry(.2, .022, 8, 36), x, y + .024, z, a, Math.PI / 2); for (const t of [.6, 2.54]) B.path('black', [...Array(9)].map((_, i) => { const q = -1 + i / 4; return [x + Math.cos(t + a) * q * .2, y + .03 + .3 * Math.sqrt(1 - q * q * .98), z + Math.sin(t + a) * q * .2]; }), .02, 8); B.pad('leather', x, y + .38, z, .5, .11, .4, a, 0, 0, .05); solid(x - .2, 0, z - .2, x + .2, y + .4, z + .2); }
   // 꽃무늬 식탁 + 의자, 간이 탁자
   B.box('woodRed', -23.62, y + .7, -1.2, -22.9, y + .74, -.1, false).box('quiltP', -23.6, y + .742, -1.18, -22.92, y + .748, -.12, false).box('glass', -23.62, y + .752, -1.2, -22.9, y + .759, -.1, false); for (const [a, b] of [[-23.56, -1.14], [-22.96, -1.14], [-23.56, -.16], [-22.96, -.16]]) B.box('woodRed', a - .03, y, b - .03, a + .03, y + .7, b + .03, false); solid(-23.62, y, -1.2, -22.9, y + .75, -.1);
   B.box('white', -23.35, y + .76, -.75, -23.1, y + .98, -.57, false).box('carton', -23.5, y + .76, -1.05, -23.2, y + .82, -.8, false).lump('sack', -23.15, y + .82, -.35, .16, .07, .12, 4).lump('green', -23.05, y + .8, -1.0, .13, .05, .1, 6).box('black', -23.5, y + .76, -.5, -23.45, y + .78, -.33, false); chair(B, -23.92, -.45, -PI / 2); chair(B, -23.5, .28, 0);

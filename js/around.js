@@ -95,9 +95,9 @@ function park(B, S) {
   PLACES.push(['수변공원', -262, 566, -2.58], ['앵골지', 376, 830, -PI / 2]);
 }
 function reed(B, R, x, y, z) { const h = .7 + R() * .9, a = (R() - .5) * .5, b = (R() - .5) * .5; B.tube('straw', [x, y, z], [x + a * h * .5, y + h, z + b * h * .5], .012, .006, 3); if (R() < .35) B.tube('leafDry', [x + a * h * .5, y + h, z + b * h * .5], [x + a * h * .6, y + h + .22, z + b * h * .6], .035, .01, 4); }
-export function buildAround(g) {
+export function* buildAround(g) {
   const S = {}, G = [['church', church], ['shops', B => shops(B, S)], ['school', B => schools(B, S)], ['dam', dam], ['park', B => park(B, S)]], out = [];
-  for (const [n, f] of G) { const B = new Builder(n); f(B); const e = new THREE.Group(); g.add(e); B.build(e, { cast: false }); out.push(e); }
+  for (const [n, f] of G) { const B = new Builder(n); f(B); const e = new THREE.Group(); g.add(e); B.build(e, { cast: false }); out.push(e); yield; }
   for (const k in S) { const m = mat(k).clone(); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -5 }); merge(S[k], m, g); }
   return out;
 }

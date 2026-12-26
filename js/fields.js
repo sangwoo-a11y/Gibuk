@@ -25,6 +25,7 @@ export function inPoly(P, x, z) { let r = false; for (let i = 0, j = P.length - 
 const rad = Math.PI / 180;
 // 과수원: [꼭짓점, 줄 직각 방향, 줄 간격, 나무 간격]
 export const ORCH = F.filter(f => f[0] === ORC).map(f => [pts(f[1]), (f[2] - 90) * rad, Math.max(4, f[3] * 1.15), 3.4]);
+// 이 그림은 tex/field.jpg 로 미리 구워 두고 쓴다 (켤 때마다 그리면 핸드폰이 버티지 못한다). F 를 고치면 다시 구울 것
 export function fieldTexture(W) {
   const N = 2048, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), k = N / 620; let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   g.fillStyle = SCR; g.fillRect(0, 0, N, N); g.setTransform(k, 0, 0, k, N / 2, N / 2); g.lineJoin = 'round';

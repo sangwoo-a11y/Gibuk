@@ -1,7 +1,8 @@
 // 지형·도로·물·마을. data/world.json 은 실제 표고, OpenStreetMap 도로, 위성사진에서 읽은 건물 배치로 만든 값.
 // 이 파일은 '지도틀'(+x = 방위 110°, 원점은 대문에서 4.7 m)로 짓고 31° 돌려 집틀(+x = 방위 141°)에 맞춘다.
+import { buildCab } from './cab.js';
 import { THREE, Builder, solid, solidR, inFrame, rng, tex, mat, tree, thuja } from './kit.js';
-import { fieldTexture, ORCH, inPoly } from './fields.js';
+import { ORCH, inPoly } from './fields.js';
 import { crate } from './home.js';
 let W, N, AX, HT;
 const ax = u => W.R * (.05 * u + .95 * u ** 3);
@@ -27,7 +28,7 @@ const homeList = L => L.map(([k, n, c]) => { const o = []; for (let i = 0; i < c
 export const roads = () => homeList(W.roads), water = () => homeList(W.water);
 export function worldGroup(scene) { const g = new THREE.Group(); g.rotation.y = FRAME.a; g.position.set(FRAME.x, 0, FRAME.z); scene.add(g); return g; }
 export const mapFrame = fn => inFrame(FRAME, fn);
-function cell(v) { const t = Math.max(-.9999, Math.min(.9999, v / W.R)); let u = Math.cbrt(t); for (let i = 0; i < 9; i++) u -= (.05 * u + .95 * u ** 3 - t) / (.05 + 2.85 * u * u); let i = Math.max(0, Math.min(N - 2, Math.floor((u + 1) * W.M))); if (v < AX[i] && i) i--; else if (v > AX[i + 1] && i < N - 2) i++; return i; }
+function cell(v) { let a = 0, b = N - 1; while (b - a > 1) { const m = (a + b) >> 1; if (AX[m] <= v) a = m; else b = m; } return a; }
 export const H = (x, z) => Hm(...toMap(x, z)); // 집틀 좌표의 땅 높이
 export function Hm(x, z) { // 화면의 삼각형과 똑같이 보간
   const i = cell(x), j = cell(z), s = (x - AX[i]) / (AX[i + 1] - AX[i]), t = (z - AX[j]) / (AX[j + 1] - AX[j]);
@@ -50,7 +51,7 @@ export function buildTerrain(scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('forest', new THREE.BufferAttribute(f, 1)); g.setIndex(new THREE.BufferAttribute(id, 1)); g.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6 });
   m.onBeforeCompile = s => {
-    s.uniforms.tS = { value: tex('stubble', true) }; s.uniforms.tL = { value: tex('litter', true) }; s.uniforms.tF = { value: fieldTexture(W) }; s.uniforms.tC = { value: landTexture() }; s.uniforms.uC = { value: new THREE.Vector3(W.land[0], W.land[1], W.land[2] * W.land[3]) };
+    s.uniforms.tS = { value: tex('stubble', true) }; s.uniforms.tL = { value: tex('litter', true) }; s.uniforms.tF = { value: tex(matchMedia('(pointer: coarse)').matches ? 'field_m' : 'field') }; s.uniforms.tC = { value: landTexture() }; s.uniforms.uC = { value: new THREE.Vector3(W.land[0], W.land[1], W.land[2] * W.land[3]) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float forest; varying float vF; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=forest; vW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D tS,tL,tF,tC; uniform vec3 uC; varying float vF; varying vec3 vW;
@@ -101,8 +102,12 @@ export function buildRoads(scene) {
 }
 
 // ───────── 마을 집들 ─────────
+// 길 가장자리까지 거리. 12 m 안쪽만 정확하고 그보다 멀면 큰 값을 준다 (20 m 칸에 가까운 길만 담아 둔다)
 let SEG;
-export function roadDist(x, z) { if (!SEG) { SEG = []; for (const [, , c, w] of W.roads) for (let i = 0; i < c.length - 2; i += 2) if (Math.hypot(c[i], c[i + 1]) < 1500) SEG.push([c[i], c[i + 1], c[i + 2], c[i + 3], w / 2]); } let d = 1e9; for (const [a, b, c, e, k] of SEG) { const ux = c - a, uz = e - b, t = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - a - ux * t, z - b - uz * t) - k); } return d; }
+export function roadDist(x, z) {
+  if (!SEG) { SEG = new Map(); for (const [, , c, w] of W.roads) for (let i = 0; i < c.length - 2; i += 2) if (Math.hypot(c[i], c[i + 1]) < 1500) { const [a, b, e, f] = c.slice(i, i + 4), k = w / 2, m = k + 12, s = [a, b, e, f, k]; for (let p = Math.floor((Math.min(a, e) - m) / 20); p <= (Math.max(a, e) + m) / 20; p++) for (let q = Math.floor((Math.min(b, f) - m) / 20); q <= (Math.max(b, f) + m) / 20; q++) { const h = p * 65536 + q; SEG.has(h) ? SEG.get(h).push(s) : SEG.set(h, [s]); } } }
+  let d = 1e9; for (const [a, b, c, e, k] of SEG.get(Math.floor(x / 20) * 65536 + Math.floor(z / 20)) || []) { const ux = c - a, uz = e - b, t = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - a - ux * t, z - b - uz * t) - k); } return d;
+}
 export function gable(B, k, x, y, z, w, d, h, rise, ry, over = .5, wallK = null) { // 박공지붕
   const c = Math.cos(ry), s = Math.sin(ry), P = (u, v, t) => [x + u * c + t * s, y + v, z - u * s + t * c], hw = w / 2 + over, hd = d / 2 + over, e = h - rise * over / (d / 2), t = .1;
   B.quad(k, P(-hw, e + t, hd), P(hw, e + t, hd), P(hw, h + rise + t, 0), P(-hw, h + rise + t, 0)).quad(k, P(hw, e + t, -hd), P(-hw, e + t, -hd), P(-hw, h + rise + t, 0), P(hw, h + rise + t, 0));
@@ -145,11 +150,11 @@ function hip4(B, k, x, y, z, w, d, h, ry) { const c = Math.cos(ry), s = Math.sin
 function streamDist(x, z) { let d = 1e9; if (x > -250) return d; for (const [p, , c] of W.water) if (!p) for (let i = 0; i < c.length - 2; i += 2) { const ux = c[i + 2] - c[i], uz = c[i + 3] - c[i + 1], t = Math.max(0, Math.min(1, ((x - c[i]) * ux + (z - c[i + 1]) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - c[i] - ux * t, z - c[i + 1] - uz * t)); } return d; }
 export const lots = more => W.near.concat(W.far, more).map(([x, z, w, d, r]) => { const c = Math.cos(r), s = Math.sin(r); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => toHome(x + a * w / 2 * c + b * d / 2 * s, z - a * w / 2 * s + b * d / 2 * c)); }); // 지도에 그릴 건물 바닥 모양
 export const BRIDGE = [0, 0], HALL = [0, 0], ELD = [0, 0];
-export function buildVillage(g) {
+export function* buildVillage(g) { // yield 마다 화면이 숨을 돌린다
   const R = rng(333), ch = {}, at = (x, z) => ch[Math.round(x / 260) + ',' + Math.round(z / 260)] ||= new Builder('v');
-  W.near.forEach((b, i) => { if (i !== HALLI()) building(at(b[0], b[1]), b, R, true); });
-  for (const b of W.far) building(at(b[0], b[1]), b, R, false);
-  for (const k in ch) ch[k].build(g, { cast: Math.hypot(...k.split(',')) < 1.2 });
+  const hall = HALLI(); for (let i = 0; i < W.near.length; i++) { const b = W.near[i]; if (i !== hall) building(at(b[0], b[1]), b, R, true); if (i % 8 === 7) yield; }
+  for (let i = 0; i < W.far.length; i++) { const b = W.far[i]; building(at(b[0], b[1]), b, R, false); if (i % 60 === 59) yield; }
+  for (const k in ch) { ch[k].build(g, { cast: Math.hypot(...k.split(',')) < 1.2 }); delete ch[k]; yield; }
   return W.near.concat(W.far).map(b => toHome(b[0], b[1]));
 }
 const HALLI = () => W.near.findIndex(b => b[0] === -32 && b[1] === -107);
@@ -209,19 +214,19 @@ function hip(B, x, y, z, w, d, h) { // 처마 끝이 들린 기와지붕
   const n = 8, k = 'slate', g = (s, t) => { const a = 1 - t; return y + h * Math.pow(t, 1.35) + Math.pow(Math.abs(s), 3) * .55 * a; }; for (const q of [-1, 1]) for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const P = (a, t) => { const s = a / n * 2 - 1, hw = w / 2 * (1 - t * .32); return [x + s * hw * q, g(s, t), z + q * d / 2 * (1 - t)]; }; B.quad(k, P(i, j / 5), P(i + 1, j / 5), P(i + 1, (j + 1) / 5), P(i, (j + 1) / 5)); const Q = (a, t) => { const s = a / n * 2 - 1; return [x + q * w / 2 * (1 - t * .32), g(s, t), z - q * s * d / 2 * (1 - t)]; }; B.quad(k, Q(i, j / 5), Q(i + 1, j / 5), Q(i + 1, (j + 1) / 5), Q(i, (j + 1) / 5)); } B.box('teal', x - w * .47, y - .12, z - d * .47, x + w * .47, y, z + d * .47, false).tube(k, [x - w * .34, y + h + .1, z], [x + w * .34, y + h + .1, z], .22, .22, 8);
 }
 
-export function buildNature(scene) {
+export function* buildNature(scene) {
   const R = rng(77), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   const inst = (geo, m, list) => { const e = new THREE.InstancedMesh(geo, m, list.length); list.forEach(([x, y, z, k, r, kx], i) => { M.compose(p.set(x, y, z), q.setFromAxisAngle(up, r), s.set(k * (kx || 1), k, k * (kx || 1))); e.setMatrixAt(i, M); }); e.frustumCulled = false; scene.add(e); };
   // 소나무: 울퉁불퉁한 층을 가진 수관
   const cr = new Builder('c'); const G = []; for (const [y, r, h] of [[2.2, 1.5, 2.2], [3.5, 1.25, 2], [4.8, .85, 1.9]]) { const g = new THREE.ConeGeometry(r, h, 9, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const f = .75 + R() * .5; a.setXYZ(i, a.getX(i) * f + (R() - .5) * .3, a.getY(i) + (R() - .5) * .35 + y, a.getZ(i) * f); } g.computeVertexNormals(); G.push(g); } for (const g of G) cr.geo('thuja', g); const tmp = new THREE.Group(); cr.geo('bark', new THREE.CylinderGeometry(.1, .17, 2.6, 6, 1, true), 0, 1.1, 0); cr.build(tmp); const parts = tmp.children[0].children.map(m => m.geometry);
   const P1 = []; for (let i = 0; i < 60000 && P1.length < 3600; i++) { const r = 60 + 1100 * Math.sqrt(R()), a = R() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!wood(x, z) || wet(x, z) || inBld(x, z, 3) || roadDist(x, z) < 3) continue; P1.push([x, Hm(x, z) - .2, z, 1 + R() * 1.1, R() * 6.28, .9 + R() * .4]); }
-  inst(parts[0], new THREE.MeshStandardMaterial({ color: 0x36452a, roughness: 1, flatShading: true }), P1); inst(parts[1], mat('bark'), P1);
+  yield; inst(parts[0], new THREE.MeshStandardMaterial({ color: 0x36452a, roughness: 1, flatShading: true }), P1); inst(parts[1], mat('bark'), P1);
   // 과수원 줄과 마을의 잎 진 나무
   const spots = [[], [], []]; for (const [poly, ang, dr, dt] of ORCH) { const c = Math.cos(ang), s = Math.sin(ang), xs = poly.map(p => p[0]), zs = poly.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, r = 110; for (let a = -r; a <= r; a += dr) for (let b = -r; b <= r; b += dt) { const x = cx + a * c - b * s + (R() - .5) * .4, z = cz + a * s + b * c + (R() - .5) * .4; if (!inPoly(poly, x, z) || roadDist(x, z) < 1.4 || inBld(x, z, 2) || R() < .05) continue; spots[R() * 2 | 0].push([x, Hm(x, z), z, .62 + R() * .22, R() * 6.28]); } }
   for (let i = 0; i < 520; i++) { const r = 30 + R() * 800, a = R() * 6.28, x = Math.cos(a) * r, z = Math.sin(a) * r, dd = roadDist(x, z); if (dd < 1 || wet(x, z) || inLot(x, z, 2) || inBld(x, z, 1.5) || streamDist(x, z) < 10) continue; let nr = false; for (let q = 0; q < 6.3; q += .8) if (inBld(x + Math.cos(q) * 9, z + Math.sin(q) * 9)) nr = true; if (!nr && dd > 6) continue; spots[2].push([x, Hm(x, z), z, .8 + R() * .7, R() * 6.28]); }
-  for (let v = 0; v < 3; v++) { const b = new Builder('t'), o = { h: 4 + v, r: .13 + v * .03, seed: 100 + v, spread: 1, crook: .7, depth: 4, trunk: .3, seg: 3 }, g = new THREE.Group(); tree(b, 'barkDark', 0, 0, 0, o); b.build(g); tree(b, 'barkDark', 0, 0, 0, { ...o, depth: 2, seg: 2 }); b.build(g); tree(b, 'barkDark', 0, 0, 0, { ...o, depth: 1, seg: 2 }); b.build(g); const D = q => Math.hypot(q[0], q[2]), nr = q => D(q) < 105, geo = i => g.children[i].children[0].geometry; inst(geo(0), mat('barkDark'), spots[v].filter(nr)); inst(geo(1), mat('barkDark'), spots[v].filter(q => !nr(q) && D(q) < 210)); inst(geo(2), mat('barkDark'), spots[v].filter(q => D(q) >= 210)); }
+  yield; for (let v = 0; v < 3; v++) { const b = new Builder('t'), o = { h: 4 + v, r: .13 + v * .03, seed: 100 + v, spread: 1, crook: .7, depth: 4, trunk: .3, seg: 3 }, g = new THREE.Group(); tree(b, 'barkDark', 0, 0, 0, o); b.build(g); tree(b, 'barkDark', 0, 0, 0, { ...o, depth: 2, seg: 2 }); b.build(g); tree(b, 'barkDark', 0, 0, 0, { ...o, depth: 1, seg: 2 }); b.build(g); const D = q => Math.hypot(q[0], q[2]), nr = q => D(q) < 105, geo = i => g.children[i].children[0].geometry; inst(geo(0), mat('barkDark'), spots[v].filter(nr)); inst(geo(1), mat('barkDark'), spots[v].filter(q => !nr(q) && D(q) < 210)); inst(geo(2), mat('barkDark'), spots[v].filter(q => D(q) >= 210)); }
   // 큰길 전봇대와 전선
-  const B = new Builder('poles'); const line = (c, off, st) => { let last = null; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], L = Math.hypot(dx, dz) || 1; if (Math.hypot(c[i], c[i + 1]) > 700) { last = null; continue; } for (let t = last ? Math.max(0, st - Math.hypot(c[i] - last[3], c[i + 1] - last[4])) : 0; t < L; t += st) { const rx = c[i] + dx * t / L, rz = c[i + 1] + dz * t / L, x = rx - dz / L * off, z = rz + dx / L * off, y = Hm(x, z); if (inBld(x, z, .6) || inLot(x, z) || roadDist(x, z) < .25) continue; B.cyl('conc', x, y - .3, z, .17, .1, 10, 8).obox('grey', x, y + 9.2, z, 1.6, .09, .09, Math.atan2(dx, dz)); solid(x - .15, y, z - .15, x + .15, y + 8, z + .15); if (last && Math.hypot(last[0] - x, last[2] - z) < 90) for (const o of [-.65, 0, .65]) { let a = [last[0] - dz / L * o, last[1] + 9.3, last[2] + dx / L * o]; for (let k = 1; k <= 6; k++) { const f = k / 6, e = [last[0] + (x - last[0]) * f - dz / L * o, last[1] + (y - last[1]) * f + 9.3 - Math.sin(f * Math.PI) * .7, last[2] + (z - last[2]) * f + dx / L * o]; B.tube('black', a, e, .016, .016, 3); a = e; } } last = [x, y, z, rx, rz]; } } };
+  yield; const B = new Builder('poles'); const line = (c, off, st) => { let last = null; for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], L = Math.hypot(dx, dz) || 1; if (Math.hypot(c[i], c[i + 1]) > 700) { last = null; continue; } for (let t = last ? Math.max(0, st - Math.hypot(c[i] - last[3], c[i + 1] - last[4])) : 0; t < L; t += st) { const rx = c[i] + dx * t / L, rz = c[i + 1] + dz * t / L, x = rx - dz / L * off, z = rz + dx / L * off, y = Hm(x, z); if (inBld(x, z, .6) || inLot(x, z) || roadDist(x, z) < .25) continue; B.cyl('conc', x, y - .3, z, .17, .1, 10, 8).obox('grey', x, y + 9.2, z, 1.6, .09, .09, Math.atan2(dx, dz)); solid(x - .15, y, z - .15, x + .15, y + 8, z + .15); if (last && Math.hypot(last[0] - x, last[2] - z) < 90) for (const o of [-.65, 0, .65]) { let a = [last[0] - dz / L * o, last[1] + 9.3, last[2] + dx / L * o]; for (let k = 1; k <= 6; k++) { const f = k / 6, e = [last[0] + (x - last[0]) * f - dz / L * o, last[1] + (y - last[1]) * f + 9.3 - Math.sin(f * Math.PI) * .7, last[2] + (z - last[2]) * f + dx / L * o]; B.tube('black', a, e, .016, .016, 3); a = e; } } last = [x, y, z, rx, rz]; } } };
   for (const [k, n, c] of W.roads) if (k === 0) line(c, 5.6, 44); else if (n.includes('333') || n === '구관길') line(c, 3.1, 38); B.build(scene, { cast: false });
 }
 
@@ -235,7 +240,5 @@ export function buildCar(parent) {
   for (const a of [-1.36, 1.3]) for (const s of [-1, 1]) { const w = s * .8; B.geo('black', new THREE.CylinderGeometry(.37, .37, .16, 28), a, .34, w - s * .03, 0, PI2); const W = new Builder('wheel'); W.geo('rubber', new THREE.CylinderGeometry(.32, .32, .2, 28), 0, 0, 0, 0, PI2).geo('chrome', new THREE.CylinderGeometry(.2, .2, .21, 20), 0, 0, 0, 0, PI2); for (let i = 0; i < 5; i++) W.obox('grey', 0, 0, s * .105, .03, .38, .01, 0, 0, i * Math.PI / 5); wheels.push({ W, a, w }); }
   for (const s of [-1, 1]) { const w = z + s; B.obox('carpaint', x - .75, 1.02, z + s * .93, .12, .13, .18).box('chrome', x - .9, .955, z + s * .865, x + 1.4, .975, z + s * .875, false).obox('white', x - 2.1, .7, z + s * .62, .2, .14, .36, s * .3).obox('red', x + 2.16, .82, z + s * .62, .14, .15, .36); for (const d of [-.05, .85]) B.box('chrome', x + d, .84, z + s * .872, x + d + .16, .865, z + s * .895, false); for (const d of [-.72, .2, 1.05]) B.box('grey', x + d, .4, z + s * .871, x + d + .008, .95, z + s * .874, false); B.obox('carpaint', x + .22, 1.2, z + s * .725, .07, .42, .03, 0, s * .2); void w; }
   B.box('black', x - 2.285, .36, z - .5, x - 2.26, .52, z + .5, false).box('chrome', x - 2.28, .6, z - .3, x - 2.25, .68, z + .3, false).box('sack', x - 2.3, .42, z - .26, x - 2.28, .53, z + .26, false).box('sack', x + 2.25, .6, z - .26, x + 2.265, .71, z + .26, false); 
-  // 운전석에서 보이는 계기판과 운전대 (왼쪽 앞자리)
-  B.obox('black', -.72, .93, 0, .42, .16, 1.42, 0, 0, .12).obox('darkGlass', -.6, 1.02, .36, .03, .11, .34, 0, 0, .35).geo('black', new THREE.TorusGeometry(.17, .016, 8, 28), -.42, .99, .36, Math.PI / 2, 0).box('black', -.46, .975, .2, -.42, 1.0, .52, false).tube('black', [-.44, .98, .36], [-.66, .9, .36], .025);
-  const g = B.build(parent); g.rotation.order = 'YXZ'; g.userData.wheels = wheels.map(({ W, a, w }) => { const q = W.build(g); q.position.set(a, .32, w); q.rotation.order = 'YXZ'; return q; }); return g;
+  const g = B.build(parent); g.rotation.order = 'YXZ'; g.userData.wheels = wheels.map(({ W, a, w }) => { const q = W.build(g); q.position.set(a, .32, w); q.rotation.order = 'YXZ'; return q; }); g.userData.cab = buildCab(g); return g;
 }

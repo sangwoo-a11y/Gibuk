@@ -27,7 +27,7 @@ const DEF = {
   wallpaper: ['wallpaper', 1.6, 1.6, 0xf6f8ff, .95], paper: ['paper', 1.6, 1.6, 0xf8faff, .95], floral: ['floralceil', 1.6, 1.6, 0xffffff, .95, { emissive: 0x5c5e64 }],
   ceil: ['ceil', 1.2, 1.2, 0xffffff, .95, { emissive: 0x56585c }], bark: ['bark', .7, .7, 0xffffff, 1], barkDark: ['bark', .7, .7, 0x8d8279, 1],
   tile: ['bathtile', 1, .33, 0xffffff, .3], wood: ['wood', .9, 1.3, 0xffffff, .5], woodRed: ['wood', .9, 1.3, 0x9c4a35, .4],
-  tableW: ['wood', .9, 1.3, 0xb98a63, .75], woodDark: ['wood', .9, 1.3, 0x7a5238, .55], plank: ['wood', .9, 1.3, 0xd8b98e, .9], tileFloor: ['bathtile', 1.2, .4, 0xd9b27e, .5],
+  tableW: ['wood', .9, 1.3, 0xb98a63, .75], chairW: ['wood', .9, 1.3, 0x9a6442, .5], woodDark: ['wood', .9, 1.3, 0x7a5238, .55], plank: ['wood', .9, 1.3, 0xd8b98e, .9], tileFloor: ['bathtile', 1.2, .4, 0xd9b27e, .5],
   tilePink: ['bathtile', 1, .33, 0xe2aaa4, .5],
   green: [0, 1, 1, 0x1f9468, .8], greenDk: [0, 1, 1, 0x17724f, .85], white: [0, 1, 1, 0xf1f0ea, .6], capWhite: [0, 1, 1, 0xdedcd3, .85],
   ivory: [0, 1, 1, 0xe3e3d2, .6], steel: [0, 1, 1, 0x767b8c, .5, { metalness: .3 }], chrome: [0, 1, 1, 0xd5d8dc, .18, { metalness: .95 }],
@@ -41,6 +41,7 @@ const DEF = {
   carton: [0, 1, 1, 0xb58c5f, .95], straw: [0, 1, 1, 0xb98f58, 1], stone: [0, 1, 1, 0x857d72, 1], leaf: [0, 1, 1, 0x2f6b2b, .8, { side: 2 }], leafDry: [0, 1, 1, 0x7a5a36, 1, { side: 2 }], mum: [0, 1, 1, 0xf2c616, .8], flower: [0, 1, 1, 0xdc3f36, .8],
   thuja: [0, 1, 1, 0x5a7038, 1, { side: 2 }], thujaY: [0, 1, 1, 0xb9962c, 1, { side: 2 }], herb: [0, 1, 1, 0x46502f, 1], crop: [0, 1, 1, 0x5f8a45, 1, { side: 2 }], soil: ['litter', 2.5, 2.5, 0xd0ac88, 1], pumpkin: [0, 1, 1, 0xc49a6c, .7],
   carpaint: [0, 1, 1, 0xb4c0cc, .28, { metalness: .55 }], carglass: [0, 1, 1, 0x1b2329, .1, { metalness: .4 }],
+  cabDark: [0, 1, 1, 0x2a2b2e, .82], cabMid: [0, 1, 1, 0x55534f, .85], cabLiner: [0, 1, 1, 0xa9a69d, .95, { side: 2, emissive: 0x45443f }], cabLine: [0, 1, 1, 0x8894a1, .4], cabScreen: [0, 1, 1, 0x0a0f14, .12, { emissive: 0x0d2a40 }], cabMirror: [0, 1, 1, 0xdfe6ea, .04, { metalness: 1 }], cabTick: [0, 1, 1, 0xffffff, 1, { emissive: 0xdfe8f0 }], cabSkin: [0, 1, 1, 0xcf9f7e, .7], cabCoat: [0, 1, 1, 0xcdc7bb, .9],
   sealD: [0, 1, 1, 0x5f5a44, .8], glass: [0, 1, 1, 0x8fb0b2, .04, { transparent: true, opacity: .27, metalness: .35, envMapIntensity: 2.2, depthWrite: false }], frost: [0, 1, 1, 0xeef4f2, .8, { transparent: true, opacity: .72 }],
   darkGlass: [0, 1, 1, 0x26343a, .12, { metalness: .5 }], mirror: [0, 1, 1, 0xc9cfcf, .08, { metalness: .8 }],
   lamp: [0, 1, 1, 0xffffff, 1, { emissive: 0xfff1d0, emissiveIntensity: 1.2 }], tube: [0, 1, 1, 0xffffff, 1, { emissive: 0xf4f8ff, emissiveIntensity: 1.1 }], led: [0, 1, 1, 0x111111, 1, { emissive: 0x3a7bff, emissiveIntensity: 1 }],
@@ -74,7 +75,7 @@ export function mat(k) {
   const m = mats[k] = new THREE.MeshStandardMaterial({ color: d[3], roughness: d[4], ...o });
   m.polygonOffset = true; m.polygonOffsetUnits = -1.5 * rank(k);
   if (d[0]) m.map = tex(d[0], true);
-  if (!d[0] && !o.transparent && !o.emissive && !['mirror', 'chrome', 'carpaint', 'carglass', 'darkGlass'].includes(k)) aged(m, CLOTH[k]);
+  if (!k.startsWith('cab') && !d[0] && !o.transparent && !o.emissive && !['mirror', 'chrome', 'carpaint', 'carglass', 'darkGlass'].includes(k)) aged(m, CLOTH[k]);
   if (bump) { m.bumpMap = tex(bump, true); m.bumpScale = 1.4; }
   return m;
 }
@@ -106,9 +107,12 @@ export function toBox(s, x, z) { const r = s.r, a = x - r.cx, b = z - r.cz; retu
 export function inBox(s, x, z, m) { if (x <= s.x0 - m || x >= s.x1 + m || z <= s.z0 - m || z >= s.z1 + m) return false; if (!s.r) return true; const [u, v] = toBox(s, x, z); return Math.abs(u) < s.r.hw + m && Math.abs(v) < s.r.hd + m; }
 
 const V = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+// 늘어나는 숫자 통: 보통 배열보다 메모리를 절반쯤 쓴다
+class Nums { constructor(T) { this.a = new T(256); this.length = 0; } push(...v) { const n = this.length + v.length; if (n > this.a.length) { const b = new this.a.constructor(Math.max(n, this.a.length * 2)); b.set(this.a); this.a = b; } this.a.set(v, this.length); this.length = n; } done() { return this.a.slice(0, this.length); } }
+const drop = function () { this.array = null; }; // 그래픽으로 올린 뒤에는 원본을 버린다
 export class Builder {
   constructor(name) { this.name = name; this.b = {}; }
-  buf(k) { return this.b[k] ||= { p: [], n: [], u: [], i: [] }; }
+  buf(k) { return this.b[k] ||= { p: new Nums(Float32Array), n: new Nums(Float32Array), u: new Nums(Float32Array), i: new Nums(Uint32Array) }; }
   quad(k, a, b, c, d, uv) { // 반시계 방향 네 점
     [a, b, c, d] = [a, b, c, d].map(q => [cutAt('x', q[0]), cutAt('y', q[1]), cutAt('z', q[2])]);
     const B = this.buf(k), o = B.p.length / 3;
@@ -140,6 +144,12 @@ export class Builder {
     const g = new THREE.BoxGeometry(w, h, d), [s, t] = uvs(k);
     if (s !== 1 || t !== 1) { const u = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let i = 0; i < 24; i++) { const q = dims[i >> 2]; u.setXY(i, u.getX(i) * q[0] / s, u.getY(i) * q[1] / t); } }
     return this.geo(k, g, cx, cy, cz, ry, rx, rz);
+  }
+  // 모서리가 둥근 상자 (쿠션, 손잡이)
+  pad(k, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, r = .05) {
+    const n = 4, g = new THREE.BoxGeometry(w, h, d, n * 2 + 1, n * 2 + 1, n * 2 + 1), p = g.attributes.position, q = g.attributes.normal, H = [w / 2, h / 2, d / 2]; r = Math.min(r, ...H);
+    const put = (v, a) => { const i = Math.round((v / (2 * H[a]) + .5) * (2 * n + 1)), e = H[a] - r; return i <= n ? [-e, -Math.tan(Math.PI / 4 * (1 - i / n))] : [e, Math.tan(Math.PI / 4 * ((i - n - 1) / n))]; };
+    for (let i = 0; i < p.count; i++) { const c = [p.getX(i), p.getY(i), p.getZ(i)].map(put), o = c.map(t => t[1]), l = Math.hypot(...o) || 1; p.setXYZ(i, ...c.map((t, a) => t[0] + o[a] / l * r)); q.setXYZ(i, o[0] / l, o[1] / l, o[2] / l); } return k ? this.geo(k, g, x, y, z, ry, rx, rz) : g;
   }
   cyl(k, x, y, z, r0, r1, h, seg = 16, open = false) { return this.geo(k, new THREE.CylinderGeometry(r1, r0, h, seg, 1, open), x, y + h / 2, z); }
   ball(k, x, y, z, rx, ry = rx, rz = rx, seg = 12) { return this.geo(k, new THREE.SphereGeometry(1, seg, Math.ceil(seg * .7)), x, y, z, 0, 0, 0, [rx, ry, rz]); }
@@ -198,7 +208,8 @@ export class Builder {
   build(parent, { cast = true, receive = true } = {}) {
     const G = new THREE.Group(); G.name = this.name;
     for (const k in this.b) {
-      const B = this.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setIndex(B.i);
+      const B = this.b[k], g = new THREE.BufferGeometry(); for (const [n, q, z] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2]]) g.setAttribute(n, new THREE.BufferAttribute(q.done(), z));
+      g.setIndex(new THREE.BufferAttribute(B.p.length < 196605 ? new Uint16Array(B.i.a.subarray(0, B.i.length)) : B.i.done(), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); for (const q of [g.index, ...Object.values(g.attributes)]) q.onUpload(drop); this.b[k] = null;
       const m = new THREE.Mesh(g, mat(k)); m.castShadow = cast && !['glass', 'frost'].includes(k); m.receiveShadow = receive; if (k === 'glass') m.renderOrder = 5; G.add(m);
     }
     this.b = {}; parent.add(G); return G;
