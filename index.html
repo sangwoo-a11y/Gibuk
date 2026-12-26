@@ -20,21 +20,21 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{o
 #map{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;width:148px;height:148px;border-radius:50%;border:3px solid var(--paper);background:var(--paper)}
 #act{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:var(--green);color:#fff;min-height:48px;font-size:16px}
 #run{position:fixed;right:18px;bottom:max(34px,env(safe-area-inset-bottom));width:72px;height:72px;border-radius:50%;display:none;padding:0}#run[aria-pressed=true],#jump.on{background:#ffd35c}
-#jump{position:fixed;right:102px;bottom:max(34px,env(safe-area-inset-bottom));width:72px;height:72px;border-radius:50%;display:none;padding:0}#run,#jump,#act{touch-action:none;-webkit-touch-callout:none}#joy.fast{border-color:#ffd35c;background:#ffd35c55}
+#jump{position:fixed;right:102px;bottom:max(34px,env(safe-area-inset-bottom));width:72px;height:72px;border-radius:50%;display:none;padding:0}#sit,#lie{position:fixed;bottom:calc(max(34px,env(safe-area-inset-bottom)) + 84px);width:72px;padding:0;display:none}#sit{right:102px}#lie{right:18px}#run,#jump,#act,#sit,#lie{touch-action:none;-webkit-touch-callout:none}#joy.fast{border-color:#ffd35c;background:#ffd35c55}
 #spd{color:#fff;font-weight:800;font-size:20px;text-shadow:0 1px 6px #000a;font-variant-numeric:tabular-nums}
 #joy{display:none;position:fixed;width:112px;height:112px;border-radius:50%;background:#fff3;border:2px solid #fff8;pointer-events:none}#nub{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#fffc}
 #help{position:fixed;left:12px;bottom:34px;color:#fff;font-size:14px;line-height:1.6;text-shadow:0 1px 4px #000;transition:opacity 1.5s;pointer-events:none}#help.fade{opacity:0}
 #attr{position:fixed;left:12px;bottom:max(6px,env(safe-area-inset-bottom));font-size:11px;color:#fffd;text-shadow:0 0 3px #000}#attr a{color:inherit}
 #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fffb;pointer-events:none}
-.t{display:none}@media(pointer:coarse){.k{display:none}.t{display:inline}#run,#jump{display:block}#act{left:auto;right:18px;transform:none;bottom:calc(max(34px,env(safe-area-inset-bottom)) + 88px)}}
+.t{display:none}@media(pointer:coarse){.k{display:none}.t{display:inline}#run,#jump,#sit,#lie{display:block}#help{max-width:calc(100vw - 200px)}#act{left:auto;right:18px;transform:none;bottom:calc(max(34px,env(safe-area-inset-bottom)) + 142px)}}
 @media(max-width:560px){#map{width:104px;height:104px}#row{max-width:calc(100vw - 140px)}.chip{padding:0 11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="c" aria-label="3D 마을 화면"></canvas>
 <div id="hud" hidden><div id="dot"></div>
  <div id="top"><div id="where"></div><div id="spd" hidden></div><div id="row"><button class="chip" id="go" aria-expanded="false">장소</button><button class="chip" id="time">낮</button><button class="chip" id="view">1인칭</button></div><div id="places" hidden></div></div>
- <canvas id="map" width="296" height="296" aria-label="주변 지도"></canvas><button class="chip" id="act" hidden></button><button class="chip" id="run" aria-pressed="false">달리기</button><button class="chip" id="jump">점프</button><div id="joy"><div id="nub"></div></div>
- <div id="help"><span class="k">WASD 걷기 · 마우스 둘러보기 · Shift 달리기 · Space 점프(차 안에서는 브레이크)<br>E 문/자전거/자동차 · V 시점 · T 시간 · M 장소</span><span class="t">왼쪽을 밀어 걷고, 끝까지 밀면 달려요<br>오른쪽을 밀어 둘러보세요</span></div></div>
+ <canvas id="map" width="296" height="296" aria-label="주변 지도"></canvas><button class="chip" id="act" hidden></button><button class="chip" id="run" aria-pressed="false">달리기</button><button class="chip" id="jump">점프</button><button class="chip" id="sit">앉기</button><button class="chip" id="lie">눕기</button><div id="joy"><div id="nub"></div></div>
+ <div id="help"><span class="k">WASD 걷기 · 마우스 둘러보기 · Shift 달리기 · Space 점프(차 안에서는 브레이크) · C 앉기 · Z 눕기<br>E 문/자전거/자동차 · V 시점 · T 시간 · M 장소</span><span class="t">왼쪽을 밀어 걷고, 끝까지 밀면 달려요<br>오른쪽을 밀어 둘러보세요</span></div></div>
 <div id="intro"><div class="in"><h1>기북 집</h1><p>대문에서 시작해 마당, 집 안, 옥상, 마을 길까지 걸어 보세요.</p><div id="track"><div id="bar"></div></div><div id="msg" role="status">불러오는 중</div><button id="start" disabled>준비 중</button></div></div>
 <div id="attr">도로 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · 표고 Terrain Tiles (Mapzen)</div>
 <script type="module" src="js/main.js"></script>

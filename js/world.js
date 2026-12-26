@@ -5,7 +5,13 @@ import { fieldTexture, ORCH, inPoly } from './fields.js';
 import { crate } from './home.js';
 let W, N, AX, HT;
 const ax = u => W.R * (.05 * u + .95 * u ** 3);
-export function initWorld(data) { W = data; N = 2 * W.M + 1; AX = new Float64Array(N); for (let i = 0; i < N; i++) AX[i] = ax(i / W.M - 1); HT = W.h.slice(); dig(); }
+export function initWorld(data) { W = data; N = 2 * W.M + 1; AX = new Float64Array(N); for (let i = 0; i < N; i++) AX[i] = ax(i / W.M - 1); HT = W.h.slice(); dig(); if (W.land) { LC = new Uint8Array(W.land[2] ** 2); let i = 0; for (const ch of W.land[4]) { const v = (ch === '~' ? 92 : ch.charCodeAt(0)) - 35, n = v % 12 + 1; LC.fill(v / 12 | 0, i, i + n); i += n; } } }
+// 땅 종류(6 m 격자, 위성에서 읽음): 0·6 숲 1 마른 논 2 갈아엎은 밭 3 잎 진 과수원·풀밭 4 푸른 밭 5 모래·맨땅, 격자 밖은 -1
+let LC; const landAt = (x, z) => { const [a, b, n, s] = W.land, i = (x - a) / s | 0, j = (z - b) / s | 0; return x < a || z < b || i >= n || j >= n ? -1 : LC[j * n + i]; };
+export const wood = (x, z) => { const c = landAt(x, z); return c < 0 ? slope(x, z, 14) > .19 : c % 6 === 0; };
+function landTexture() { const n = W.land[2], d = new Uint8Array(n * n * 4), P = [[100, 96, 68], [166, 144, 102], [112, 92, 66], [112, 104, 74], [88, 100, 62], [190, 172, 134], [100, 96, 68]]; for (let i = 0; i < n * n; i++) { d.set(P[LC[i]], i * 4); d[i * 4 + 3] = LC[i] % 6 ? 0 : 255; }
+  for (const [x, z, w, e, ry, , t] of W.far) { if (t === 'a') continue; const c = Math.cos(ry), s = Math.sin(ry), S = W.land[3], r = Math.hypot(w, e) / 2 + 6; for (let a = x - r; a < x + r; a += S) for (let b = z - r; b < z + r; b += S) { const i = (a - W.land[0]) / S | 0, j = (b - W.land[1]) / S | 0, X = W.land[0] + (i + .5) * S - x, Z = W.land[1] + (j + .5) * S - z; if (i < 0 || j < 0 || i >= n || j >= n || Math.abs(X * c - Z * s) > w / 2 + 4 || Math.abs(X * s + Z * c) > e / 2 + 4) continue; const k = (j * n + i) * 4; d[k] = 146; d[k + 1] = 134; d[k + 2] = 110; d[k + 3] = 0; } } // 집 둘레 마당
+  const t = new THREE.DataTexture(d, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
 // 못과 저수지: 물 높이를 물가 높이의 가운데 값으로 잡고 바닥은 그 아래로, 물가는 그 위로 고른다 (둑 아래 내리막은 그대로)
 const LEVEL = new Map(), DAMS = [-672, 1930, -551, 1955, -389, 1997];
 export const pondLevel = n => LEVEL.get(W.water.find(w => w[1] === n)).y;
@@ -44,10 +50,10 @@ export function buildTerrain(scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('forest', new THREE.BufferAttribute(f, 1)); g.setIndex(new THREE.BufferAttribute(id, 1)); g.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6 });
   m.onBeforeCompile = s => {
-    s.uniforms.tS = { value: tex('stubble', true) }; s.uniforms.tL = { value: tex('litter', true) }; s.uniforms.tF = { value: fieldTexture(W) };
+    s.uniforms.tS = { value: tex('stubble', true) }; s.uniforms.tL = { value: tex('litter', true) }; s.uniforms.tF = { value: fieldTexture(W) }; s.uniforms.tC = { value: landTexture() }; s.uniforms.uC = { value: new THREE.Vector3(W.land[0], W.land[1], W.land[2] * W.land[3]) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float forest; varying float vF; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=forest; vW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tS,tL,tF; varying float vF; varying vec3 vW;
+uniform sampler2D tS,tL,tF,tC; uniform vec3 uC; varying float vF; varying vec3 vW;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}`)
       .replace('#include <map_fragment>', `
@@ -58,10 +64,14 @@ vec3 dS=clamp(st/max(texture2D(tS,w/3.,12.).rgb,vec3(.04)),.25,2.2), dL=clamp(li
 vec3 fld = r<.62 ? dS*mix(vec3(.36,.262,.13),vec3(.29,.222,.11),r2) : r<.8 ? dL*vec3(.15,.112,.066)*(.8+.3*smoothstep(-.2,.6,sin(pw.x*2.6))) : r<.9 ? dL*mix(vec3(.17,.135,.08),vec3(.09,.12,.045),r2)*(.75+.35*smoothstep(-.3,.5,sin(pw.x*1.6))) : dL*vec3(.2,.17,.085);
 fld*=.86+.24*vn(w/14.);
 vec2 ed=min(cf,1.-cf)*vec2(47.,29.); float lev=1.-smoothstep(.35,.9,min(ed.x,ed.y)); fld=mix(fld,dL*vec3(.24,.2,.1),lev*.7);
+vec2 lu=(w-uC.xy)/uC.z; vec4 lc=texture2D(tC,lu+(vec2(vn(w/5.),vn(w/5.+7.))-.5)*.0011); float li0=smoothstep(0.,.02,min(min(lu.x,lu.y),min(1.-lu.x,1.-lu.y)));
+vec2 pc=w/vec2(19.,96.)+vec2(vn(w/80.)*.25,0.); float pr=h1(floor(pc)), pe=min(fract(pc.x),1.-fract(pc.x))*19.;
+vec3 lf=lc.rgb*mix(dL,dS,.55)*(.84+.3*pr)*(.9+.16*vn(w/14.))*(1.-.1*smoothstep(.1,.8,sin(w.x*3.1))*(1.-smoothstep(40.,140.,dist))); lf*=1.-.3*(1.-smoothstep(.3,1.1,pe));
+fld=mix(fld,lf,li0); float vf=mix(vF,lc.a,li0);
 float n=vn(w/9.)*.6+vn(w/31.)*.4, n2=vn(w/3.3);
 vec3 oak=mix(vec3(.13,.095,.07),vec3(.225,.165,.12),n2); vec3 pine=mix(vec3(.03,.045,.025),vec3(.065,.08,.04),n2);
-vec3 fo=mix(oak,pine,smoothstep(.5,.72,n)); fo=mix(mix(li*.8,fo,.45),fo,smoothstep(25.,160.,dist));
-vec3 col=mix(fld,fo,smoothstep(.3,.7,vF+(n-.5)*.4));
+vec3 fo=mix(oak,pine,smoothstep(.5,.72,n+.16)); fo=mix(mix(li*.8,fo,.45),fo,smoothstep(25.,160.,dist));
+vec3 col=mix(fld,fo,smoothstep(.3,.7,vf+(n-.5)*.4));
 float bx=max(abs(w.x),abs(w.y)); if(bx<310.){ vec3 sp=texture2D(tF,vec2(w.x+310.,310.-w.y)/620.).rgb; float gs=smoothstep(.02,.14,sp.g-sp.b*.9-.02);
   vec3 ds=st/max(texture2D(tS,w/3.,12.).rgb,vec3(.04)), dl=li/max(texture2D(tL,w/2.6,12.).rgb,vec3(.04)); vec3 dt=mix(dl,ds,gs); dt=mix(vec3(1.),clamp(dt,.25,2.2),1.-smoothstep(30.,140.,dist)*.6);
   col=mix(sp*dt*(.88+.24*n),col,smoothstep(285.,309.,bx)); }
@@ -86,13 +96,13 @@ export function buildRoads(scene) {
     if (line === 1) for (let i = 0, d = 0; i < c.length - 2; i += 2) { const L = Math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]), P = t => [c[i] + (c[i + 2] - c[i]) * t / L, c[i + 1] + (c[i + 3] - c[i + 1]) * t / L]; for (let t = d; t < L; t += 6) WL.push(ribbon([...P(t), ...P(Math.min(L, t + 3))], .13, .1)); d = (6 - (L - d) % 6) % 6; } }
   merge(T, tr, scene); merge(L, cc, scene); merge(A, as, scene); const ym = new THREE.MeshStandardMaterial({ color: 0xe0b23a, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 }); merge(Y, ym, scene); const wl = ym.clone(); wl.color.set(0xe8e6de); merge(WL, wl, scene);
   const wm = new THREE.MeshStandardMaterial({ color: 0x3f5f66, roughness: .12, metalness: .35, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: 2 });
-  for (const w of W.water) { const [pond, n, c] = w; if (!pond) { const big = c.some((v, i) => !(i % 2) && Math.abs(v + 412) < 60 && Math.abs(c[i + 1] - 96) < 120); if (big) G.push(ribbon(c, 46, .02)); S.push(ribbon(c, big ? 13 : n === '농수로' ? 1.4 : 5, .06)); if (n === '농수로') G.push(ribbon(c, 3.4, .03)); continue; } const pts = []; for (let i = 0; i < c.length; i += 2) { pts.push(new THREE.Vector2(c[i], -c[i + 1])); } const g = new THREE.ShapeGeometry(new THREE.Shape(pts)); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, wm); m.position.y = LEVEL.get(w).y; scene.add(m); }
+  for (const w of W.water) { const [pond, n, c] = w; if (!pond) { const big = c.some((v, i) => !(i % 2) && Math.abs(v + 412) < 60 && Math.abs(c[i + 1] - 96) < 120); S.push(ribbon(c, big ? 9 : n === '농수로' ? 1.4 : 5, .06)); if (n === '농수로') G.push(ribbon(c, 3.4, .03)); continue; } const pts = []; for (let i = 0; i < c.length; i += 2) { pts.push(new THREE.Vector2(c[i], -c[i + 1])); } const g = new THREE.ShapeGeometry(new THREE.Shape(pts)); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, wm); m.position.y = LEVEL.get(w).y; scene.add(m); }
   const bk = mat('bank').clone(); Object.assign(bk, { polygonOffset: true, polygonOffsetFactor: -.5, polygonOffsetUnits: -2 }); merge(G, bk, scene); merge(S, wm, scene);
 }
 
 // ───────── 마을 집들 ─────────
 let SEG;
-function roadDist(x, z) { if (!SEG) { SEG = []; for (const [, , c, w] of W.roads) for (let i = 0; i < c.length - 2; i += 2) if (Math.hypot(c[i], c[i + 1]) < 1500) SEG.push([c[i], c[i + 1], c[i + 2], c[i + 3], w / 2]); } let d = 1e9; for (const [a, b, c, e, k] of SEG) { const ux = c - a, uz = e - b, t = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - a - ux * t, z - b - uz * t) - k); } return d; }
+export function roadDist(x, z) { if (!SEG) { SEG = []; for (const [, , c, w] of W.roads) for (let i = 0; i < c.length - 2; i += 2) if (Math.hypot(c[i], c[i + 1]) < 1500) SEG.push([c[i], c[i + 1], c[i + 2], c[i + 3], w / 2]); } let d = 1e9; for (const [a, b, c, e, k] of SEG) { const ux = c - a, uz = e - b, t = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - a - ux * t, z - b - uz * t) - k); } return d; }
 export function gable(B, k, x, y, z, w, d, h, rise, ry, over = .5, wallK = null) { // 박공지붕
   const c = Math.cos(ry), s = Math.sin(ry), P = (u, v, t) => [x + u * c + t * s, y + v, z - u * s + t * c], hw = w / 2 + over, hd = d / 2 + over, e = h - rise * over / (d / 2), t = .1;
   B.quad(k, P(-hw, e + t, hd), P(hw, e + t, hd), P(hw, h + rise + t, 0), P(-hw, h + rise + t, 0)).quad(k, P(hw, e + t, -hd), P(-hw, e + t, -hd), P(-hw, h + rise + t, 0), P(hw, h + rise + t, 0));
@@ -137,7 +147,7 @@ export const BRIDGE = [0, 0], HALL = [0, 0], ELD = [0, 0];
 export function buildVillage(g) {
   const R = rng(333), ch = {}, at = (x, z) => ch[Math.round(x / 260) + ',' + Math.round(z / 260)] ||= new Builder('v');
   W.near.forEach((b, i) => { if (i !== HALLI()) building(at(b[0], b[1]), b, R, true); });
-  for (const b of W.far) if (streamDist(b[0], b[1]) > 16 && roadDist(b[0], b[1]) > Math.min(b[2], b[3]) / 2) building(at(b[0], b[1]), b, R, false);
+  for (const b of W.far) building(at(b[0], b[1]), b, R, false);
   for (const k in ch) ch[k].build(g, { cast: Math.hypot(...k.split(',')) < 1.2 });
   return W.near.concat(W.far).map(b => toHome(b[0], b[1]));
 }
@@ -203,7 +213,7 @@ export function buildNature(scene) {
   const inst = (geo, m, list) => { const e = new THREE.InstancedMesh(geo, m, list.length); list.forEach(([x, y, z, k, r, kx], i) => { M.compose(p.set(x, y, z), q.setFromAxisAngle(up, r), s.set(k * (kx || 1), k, k * (kx || 1))); e.setMatrixAt(i, M); }); e.frustumCulled = false; scene.add(e); };
   // 소나무: 울퉁불퉁한 층을 가진 수관
   const cr = new Builder('c'); const G = []; for (const [y, r, h] of [[2.2, 1.5, 2.2], [3.5, 1.25, 2], [4.8, .85, 1.9]]) { const g = new THREE.ConeGeometry(r, h, 9, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const f = .75 + R() * .5; a.setXYZ(i, a.getX(i) * f + (R() - .5) * .3, a.getY(i) + (R() - .5) * .35 + y, a.getZ(i) * f); } g.computeVertexNormals(); G.push(g); } for (const g of G) cr.geo('thuja', g); const tmp = new THREE.Group(); cr.geo('bark', new THREE.CylinderGeometry(.1, .17, 2.6, 6, 1, true), 0, 1.1, 0); cr.build(tmp); const parts = tmp.children[0].children.map(m => m.geometry);
-  const P1 = []; for (let i = 0; i < 60000 && P1.length < 3600; i++) { const r = 60 + 1100 * Math.sqrt(R()), a = R() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r; if (slope(x, z, 14) < .19 || wet(x, z)) continue; if (r < 600 && roadDist(x, z) < 3) continue; P1.push([x, Hm(x, z) - .2, z, 1 + R() * 1.1, R() * 6.28, .9 + R() * .4]); }
+  const P1 = []; for (let i = 0; i < 60000 && P1.length < 3600; i++) { const r = 60 + 1100 * Math.sqrt(R()), a = R() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!wood(x, z) || wet(x, z) || inBld(x, z, 3) || roadDist(x, z) < 3) continue; P1.push([x, Hm(x, z) - .2, z, 1 + R() * 1.1, R() * 6.28, .9 + R() * .4]); }
   inst(parts[0], new THREE.MeshStandardMaterial({ color: 0x36452a, roughness: 1, flatShading: true }), P1); inst(parts[1], mat('bark'), P1);
   // 과수원 줄과 마을의 잎 진 나무
   const spots = [[], [], []]; for (const [poly, ang, dr, dt] of ORCH) { const c = Math.cos(ang), s = Math.sin(ang), xs = poly.map(p => p[0]), zs = poly.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, r = 110; for (let a = -r; a <= r; a += dr) for (let b = -r; b <= r; b += dt) { const x = cx + a * c - b * s + (R() - .5) * .4, z = cz + a * s + b * c + (R() - .5) * .4; if (!inPoly(poly, x, z) || roadDist(x, z) < 1.4 || inBld(x, z, 2) || R() < .05) continue; spots[R() * 2 | 0].push([x, Hm(x, z), z, .62 + R() * .22, R() * 6.28]); } }
