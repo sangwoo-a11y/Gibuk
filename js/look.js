@@ -54,9 +54,9 @@ export function body() { // children 0~3: 다리, 팔, 다리, 팔
   g.scale.setScalar(.95); g.userData = { chair, floor, pose: 0, m, head, skinF, nose, cv, map, style, glasses, hat }; return g;
 }
 export function dress(g, L) { const { m, style, glasses, hat, head, skinF, nose, cv, map } = g.userData; head.geometry = headG(L[7]); skinF.geometry = faceG(L[7]); face(cv.getContext('2d'), L); map.needsUpdate = true; nose.scale.set(...[[.75, .9, .7], [.95, 1.25, .95], [1.45, 1.35, 1.15], [.9, 1.9, 1.05]][L[11]]); m.hair.color.set(COLORS.hair[L[1]]); m.skin.color.set(COLORS.skin[L[2]]); m.coat.color.set(COLORS.coat[L[3]]); m.pants.color.set(COLORS.pants[L[4]]); style.forEach((s, i) => { s.visible = i === L[0]; }); glasses.visible = !!L[5]; hat.visible = !!L[6]; return g; }
-// 자세: 0 서 있기, 3 상자에 걸터앉기, 4 방석에 양반다리. 앉으면 허벅지만 남기고 종아리를 따로 보인다
+// 자세: 0 서 있기, 3 상자에 걸터앉기, 4 방석에 양반다리, 5 차 안. 앉으면 허벅지만 남기고 종아리를 따로 보인다
 export function pose(g, m, play = null) { // play: 피아노를 치는 팔 [왼, 오른] 눌림 0~1
-  const u = g.userData, C = g.children, seat = m === 3 || m === 4; if (u.pose !== m) { u.pose = m; u.chair.visible = m === 3; u.floor.visible = m === 4; [0, 2].forEach((i, n) => { const l = C[i], s = n ? 1 : -1; l.scale.set(1, seat ? .5 : 1, 1); l.rotation.z = m === 4 ? s * .95 : 0; l.rotation.y = 0; l.children[1].visible = !seat; if (!seat) l.rotation.x = 0; }); }
+  const u = g.userData, C = g.children, seat = m >= 3; if (u.pose !== m) { u.pose = m; u.chair.visible = m === 3 || m === 5; u.chair.position.y = m === 5 ? .13 : 0; u.floor.visible = m === 4; [0, 2].forEach((i, n) => { const l = C[i], s = n ? 1 : -1; l.scale.set(1, seat ? .5 : 1, 1); l.rotation.z = m === 4 ? s * .95 : 0; l.rotation.y = 0; l.children[1].visible = !seat; if (!seat) l.rotation.x = 0; }); }
   if (seat) { C[0].rotation.x = C[2].rotation.x = 1.5; C[1].rotation.x = C[3].rotation.x = m === 4 ? .75 : .6; if (play) { C[1].rotation.x = 1.12 - play[0] * .1; C[3].rotation.x = 1.12 - play[1] * .1; } } return seat;
 }
 export const undress = g => { g.userData.map.dispose(); for (const k in g.userData.m) g.userData.m[k].dispose(); };

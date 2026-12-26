@@ -40,7 +40,7 @@ const DEF = {
   teal: [0, 1, 1, 0x1c7f66, .85], mint: [0, 1, 1, 0x7fb09c, .45], onggi: [0, 1, 1, 0x3c241d, .22], onggiLid: [0, 1, 1, 0x4a2f25, .3], navy: [0, 1, 1, 0x1f2f4c, .7], sack: [0, 1, 1, 0xdedbd2, .9], sackGreen: [0, 1, 1, 0xa9cfa0, .9],
   carton: [0, 1, 1, 0xb58c5f, .95], straw: [0, 1, 1, 0xb98f58, 1], stone: [0, 1, 1, 0x857d72, 1], leaf: [0, 1, 1, 0x2f6b2b, .8, { side: 2 }], leafDry: [0, 1, 1, 0x7a5a36, 1, { side: 2 }], mum: [0, 1, 1, 0xf2c616, .8], flower: [0, 1, 1, 0xdc3f36, .8],
   thuja: [0, 1, 1, 0x5a7038, 1, { side: 2 }], thujaY: [0, 1, 1, 0xb9962c, 1, { side: 2 }], herb: [0, 1, 1, 0x46502f, 1], crop: [0, 1, 1, 0x5f8a45, 1, { side: 2 }], soil: ['litter', 2.5, 2.5, 0xd0ac88, 1], pumpkin: [0, 1, 1, 0xc49a6c, .7],
-  carpaint: [0, 1, 1, 0xb4c0cc, .28, { metalness: .55 }], carglass: [0, 1, 1, 0x1b2329, .1, { metalness: .4 }],
+  carpaint: [0, 1, 1, 0xb4c0cc, .28, { metalness: .55 }], carglass: [0, 1, 1, 0x1b2329, .1, { metalness: .4, transparent: true, opacity: .42, depthWrite: false }],
   cabDark: [0, 1, 1, 0x2a2b2e, .82], cabMid: [0, 1, 1, 0x55534f, .85], cabLiner: [0, 1, 1, 0xa9a69d, .95, { side: 2, emissive: 0x45443f }], cabLine: [0, 1, 1, 0x8894a1, .4], cabScreen: [0, 1, 1, 0x0a0f14, .12, { emissive: 0x0d2a40 }], cabMirror: [0, 1, 1, 0xdfe6ea, .04, { metalness: 1 }], cabTick: [0, 1, 1, 0xffffff, 1, { emissive: 0xdfe8f0 }], cabSkin: [0, 1, 1, 0xcf9f7e, .7], cabCoat: [0, 1, 1, 0xcdc7bb, .9],
   sealD: [0, 1, 1, 0x5f5a44, .8], glass: [0, 1, 1, 0x8fb0b2, .04, { transparent: true, opacity: .27, metalness: .35, envMapIntensity: 2.2, depthWrite: false }], frost: [0, 1, 1, 0xeef4f2, .8, { transparent: true, opacity: .72 }],
   darkGlass: [0, 1, 1, 0x26343a, .12, { metalness: .5 }], mirror: [0, 1, 1, 0xc9cfcf, .08, { metalness: .8 }],

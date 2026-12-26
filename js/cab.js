@@ -1,6 +1,7 @@
 // 자동차 1인칭: 운전석에서 보이는 실내. 차 좌표계 그대로 (앞 -x, 위 y, 왼쪽 +z), 운전자는 왼쪽 앞자리
 import { THREE, Builder } from './kit.js';
-export const EYE = [.14, 1.225, .36];
+// 자리: 운전석, 조수석, 뒤 왼쪽, 뒤 오른쪽, 뒤 가운데. eye 는 1인칭 눈(뒷자리는 앞 의자 사이로 보이게 안쪽), at 은 앉은 몸(발밑 기준점)과 크기
+export const SEATS = [[.36, 0], [-.36, 0], [.42, 1], [-.42, 1], [0, 1]].map(([z, r]) => ({ eye: r ? [.84, 1.23, z * .45] : [.14, 1.225, z], at: [r ? .95 : .3, r ? -.1 : -.15, z], s: r ? .76 : .83 }));
 const PI = Math.PI;
 export function buildCab(car) {
   const g = new THREE.Group(); car.add(g); const B = new Builder('cab'), D = 'cabDark', M = 'cabMid', L = 'cabLiner', beam = (k, a, b, w, t, s) => { // a→b 로 뻗은 납작한 기둥. 넓은 면이 옆(s)을 본다
@@ -47,9 +48,9 @@ export function buildCab(car) {
   const v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); g.visible = false;
   // 바깥 차체는 그림자만 남기고 감춘다
   const hide = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), body = []; car.traverse(m => { if (!m.isMesh) return; let p = m; while (p && p !== g) p = p.parent; if (!p) body.push([m, m.material]); }); let on = false;
-  return (show, st, speed, dt) => {
-    if (show !== on) { on = show; g.visible = show; for (const [m, k] of body) m.material = show ? hide : k; } if (!show) return;
+  return (show, near, hands, st, speed, dt) => { // show: 1인칭, near: 가까이서 창으로 안이 보임, hands: 내가 운전
+    if (show !== on) { on = show; for (const [m, k] of body) m.material = show ? hide : k; } g.visible = show || near; for (const { h, a } of arm) h.visible = a.visible = show && hands; if (!g.visible) return;
     spin.rotation.z += (st * 2 - spin.rotation.z) * Math.min(1, dt * 14); const k = Math.min(1, Math.abs(speed) * 3.6 / 100); [k, .14 + k * .5].forEach((q, i) => needles[i].rotation.z = PI * (1.22 - 1.44 * q)); needles.forEach(n => n.updateMatrix());
-    W.updateMatrix(); spin.updateMatrix(); for (const { h, a, e } of arm) { v.set(0, -.035, .03).applyEuler(h.rotation).add(h.position).applyMatrix4(spin.matrix).applyMatrix4(W.matrix).sub(e); a.position.copy(e); a.scale.set(1, v.length(), 1); a.quaternion.setFromUnitVectors(up, v.normalize()); }
+    if (!show || !hands) return; W.updateMatrix(); spin.updateMatrix(); for (const { h, a, e } of arm) { v.set(0, -.035, .03).applyEuler(h.rotation).add(h.position).applyMatrix4(spin.matrix).applyMatrix4(W.matrix).sub(e); a.position.copy(e); a.scale.set(1, v.length(), 1); a.quaternion.setFromUnitVectors(up, v.normalize()); }
   };
 }

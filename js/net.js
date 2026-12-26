@@ -17,6 +17,8 @@ let X, ws = null, topic = '', nick = '', on = false, ready = false, ref = 0, joi
 
 export const online = () => on;
 export const user = mode => { for (const q of peers.values()) if (q.mode === mode) return q; return null; }; // 지금 차(2)나 자전거(1)를 쓰는 다른 사람
+export const riders = () => [...peers.values()].filter(q => q.seat != null); // 차에 탄 다른 사람
+const driving = () => X.P.car && !X.P.seat;
 const send = d => { if (ready && ws?.readyState === 1) ws.send(JSON.stringify({ topic, event: 'broadcast', ref: String(++ref), join_ref: '1', payload: { type: 'broadcast', event: 'm', payload: { f: me, ...d } } })); };
 const r3 = v => Math.round(v * 1000) / 1000;
 export const vehicles = () => { const C = X.car, b = X.bike(); send({ t: 'v', c: [C.x, C.y, C.z, C.yaw].map(r3), b: [b.x, b.z, b.yaw].map(r3) }); };
@@ -52,7 +54,7 @@ const hello = n => { send({ t: 'h', n: nick, j: joined, w: n, k: LK.look }); las
 function sprite(name) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 64; g.font = '700 30px "Apple SD Gothic Neo","Noto Sans KR",sans-serif'; const w = Math.min(250, g.measureText(name).width + 30); g.fillStyle = '#14201ecc'; g.beginPath(); g.roundRect(128 - w / 2, 8, w, 46, 10); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 32, 236); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false, toneMapped: false })); s.scale.set(1.1, .275, 1); return s; }
 function appear(id, name, j, L) {
   const g = new THREE.Group(), b = LK.dress(LK.body(), LK.valid(L) || LK.valid([0, 0, 2, 0, 0, 1, 0])); const h = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), color = COL[Math.abs(h) % COL.length], s = sprite(name); g.add(b, s); g.visible = false; X.scene.add(g);
-  const q = { id, name, j, color, g, b, s, limb: b.children.slice(0, 4), x: 0, y: 0, z: 0, yaw: 0, T: null, sp: 0, walk: 0, mode: 0, seen: performance.now() }; peers.set(id, q); return q;
+  const q = { id, name, j, color, g, b, s, limb: b.children.slice(0, 4), x: 0, y: 0, z: 0, yaw: 0, T: null, sp: 0, walk: 0, mode: 0, seat: null, seen: performance.now() }; peers.set(id, q); return q;
 }
 function gone(id, quiet) { const q = peers.get(id); if (!q) return; peers.delete(id); X.scene.remove(q.g); q.s.material.map.dispose(); q.s.material.dispose(); LK.undress(q.b); hush(q); if (!quiet) { toast(q.name + ' 나갔어요'); status(okMsg()); } }
 
@@ -75,8 +77,8 @@ function got(d) {
   if (d.t === 'h') { const nw = !q; if (nw) { if (peers.size >= MAX - 1) return; q = appear(d.f, clean(d.n), num(d.j) ? d.j : 0, d.k); toast(q.name + ' 들어왔어요'); } q.seen = performance.now(); if (d.w) { hello(0); if (![...peers.values()].some(p => p !== q && p.j < joined)) send({ t: 's', to: d.f, d: full() }); } /* 인사가 먼저 닿아야 방 상태를 받아 준다 */ if (nw) status(okMsg()); return; }
   if (!q) { if (performance.now() - (got.ask || 0) > 3000) { got.ask = performance.now(); hello(0); send({ t: 'who' }); } return; } q.seen = performance.now();
   if (d.t === 'who') hello(0);
-  else if (d.t === 'p' && near(d.p) && d.p.length === 8) { const [x, y, z, yaw, mode, v, st, cy] = d.p, first = !q.T; q.T = { x, y, z, yaw, v, st, cy }; q.mode = [1, 2, 3, 4].includes(mode) ? mode : 0; if (first || Math.hypot(x - q.x, z - q.z) > 18) Object.assign(q, { x, y, z, yaw }); q.g.visible = true; if (q.mode === 2 && X.P.car && d.f < me) X.eject(); if (q.mode === 1 && X.P.bike && d.f < me) X.eject(); }
-  else if (d.t === 'v') { if (near(d.c) && d.c.length === 4 && !X.P.car) X.setCar(...d.c); if (near(d.b) && d.b.length === 3 && !X.P.bike) X.setBike(...d.b); }
+  else if (d.t === 'p' && near(d.p) && d.p.length === 8) { const [x, y, z, yaw, mode, v, st, cy] = d.p, first = !q.T; q.T = { x, y, z, yaw, v, st, cy }; q.T.st = clamp(st, -.7, .7); q.T.v = clamp(v, -30, 30); q.mode = [1, 2, 3, 4, 5, 6, 7, 8].includes(mode) ? mode : 0; q.seat = q.mode === 2 ? 0 : q.mode > 4 ? q.mode - 4 : null; if (first || Math.hypot(x - q.x, z - q.z) > 18) Object.assign(q, { x, y, z, yaw }); q.g.visible = true; if (q.seat != null && X.P.car && q.seat === X.P.seat && d.f < me) X.bump(); if (q.mode === 1 && X.P.bike && d.f < me) X.eject(); }
+  else if (d.t === 'v') { if (near(d.c) && d.c.length === 4 && !driving()) X.setCar(...d.c); if (near(d.b) && d.b.length === 3 && !X.P.bike) X.setBike(...d.b); }
   else if (d.t === 'set') setState(d.a, d.b, false);
   else if (d.t === 'hit') { const t = TH.byId[d.a]; if (t?.hit) t.hit(); }
   else if (d.t === 'door') { const o = X.doors[d.a]; if (o && num(d.b) && d.b >= 0 && d.b <= 1) { o.t = d.b; play(d.b ? 'door' : 'close', { x: o.cx, y: o.y + 1, z: o.cz }); } }
@@ -85,7 +87,7 @@ function got(d) {
   else if (d.t === 'yut') receive(d.a);
   else if (d.t === 'time') X.setHour(d.a, true);
   else if (d.t === 'horn') play('horn', { x: q.x, y: q.y + 1, z: q.z });
-  else if (d.t === 's' && d.to === me && !synced && d.d) { synced = true; const S = d.d; X.setHour(S.hr); for (const t of TH.things) if (!t.hit && (!t.open || t.sync)) setState(t.id, S.s?.[t.id] ?? (t.id.startsWith('light:') ? -1 : 0), true); for (const k in TH.extra) TH.extra[k].set(S[k]); if (Array.isArray(S.d)) X.doors.forEach((o, i) => { if (num(S.d[i]) && S.d[i] >= 0 && S.d[i] <= 1) o.t = S.d[i]; }); if (near(S.c) && S.c.length === 4 && !X.P.car) X.setCar(...S.c); if (near(S.b) && S.b.length === 3 && !X.P.bike) X.setBike(...S.b); }
+  else if (d.t === 's' && d.to === me && !synced && d.d) { synced = true; const S = d.d; X.setHour(S.hr); for (const t of TH.things) if (!t.hit && (!t.open || t.sync)) setState(t.id, S.s?.[t.id] ?? (t.id.startsWith('light:') ? -1 : 0), true); for (const k in TH.extra) TH.extra[k].set(S[k]); if (Array.isArray(S.d)) X.doors.forEach((o, i) => { if (num(S.d[i]) && S.d[i] >= 0 && S.d[i] <= 1) o.t = S.d[i]; }); if (near(S.c) && S.c.length === 4 && !driving()) X.setCar(...S.c); if (near(S.b) && S.b.length === 3 && !X.P.bike) X.setBike(...S.b); }
 }
 
 function setState(id, v, quiet) { const t = TH.byId[id]; if (!t || t.hit || t.open && !t.sync || !Number.isInteger(v) || v < (id.startsWith('light:') ? -1 : 0) || v >= (t.n || 2)) return; if (t.s !== v) TH.apply(id, v, quiet); }
@@ -95,15 +97,15 @@ const full = () => ({ hr: X.clock(), ...TH.snapshot(), ...Object.fromEntries(Obj
 function pump() {
   LB.want(on ? host() : !$('netbox').hidden); if (!on) return; const now = performance.now(); if (now - beat > 25000) { beat = now; if (ws?.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) })); }
   for (const [id, q] of peers) if (now - q.seen > 14000) gone(id); if (!ready || !peers.size) return;
-  const n = peers.size + 1, gap = 1000 / Math.max(1.2, Math.min(6, 60 / (n * n))); if (now - last < gap) return; const P = X.P, C = X.car, p = [P.x, P.y, P.z, P.sit ? P.sit.yaw : P.yaw, P.car ? 2 : P.bike ? 1 : P.sit ? P.sit.floor ? 4 : 3 : 0, P.car ? C.v : P.sp || 0, P.car ? C.st : 0, C.yaw].map(r3), s = p.slice(0, P.car ? 8 : 5).join(); if (s === lastS && now - last < 4000) return; last = now; lastS = s; send({ t: 'p', p });
+  const n = peers.size + 1, gap = 1000 / Math.max(1.2, Math.min(6, 60 / (n * n) * (driving() ? 2 : 1))); if (now - last < gap) return; const P = X.P, C = X.car, p = [P.x, P.y, P.z, P.sit ? P.sit.yaw : P.yaw, P.car ? P.seat ? 4 + P.seat : 2 : P.bike ? 1 : P.sit ? P.sit.floor ? 4 : 3 : 0, driving() ? C.v : P.sp || 0, driving() ? C.st : 0, C.yaw].map(r3), s = P.car && P.seat ? 'seat' + P.seat : p.slice(0, P.car ? 8 : 5).join(); if (s === lastS && now - last < 4000) return; last = now; lastS = s; send({ t: 'p', p });
 }
 export function stepNet(dt) { // 화면마다: 남의 자리를 부드럽게 따라간다
   const k = 1 - Math.exp(-dt * 7), arc = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-  for (const q of peers.values()) {
-    const T = q.T; if (!T) continue; const ox = q.x, oz = q.z; q.x += (T.x - q.x) * k; q.y += (T.y - q.y) * k; q.z += (T.z - q.z) * k; q.yaw = arc(q.yaw, q.mode === 2 ? T.cy : T.yaw); const sp = dt ? Math.hypot(q.x - ox, q.z - oz) / dt : 0; q.sp += (sp - q.sp) * Math.min(1, dt * 6); q.walk += q.sp * dt * 3; const m = q.mode;
-    q.b.visible = m !== 2; q.b.position.set(q.x, q.y + (m === 1 ? .12 : m > 2 ? -.7 : 0), q.z); q.b.rotation.y = q.yaw; const s = Math.min(1, q.sp / 3) * .65; if (!LK.pose(q.b, m > 2 ? m : 0, m === 3 && Math.hypot(T.x - TH.STOOL.x, T.z - TH.STOOL.z) < .2 ? [0, 0] : null)) q.limb.forEach((l, i) => { const a = i >> 1, arm = i & 1; l.rotation.x = arm ? m === 1 ? 1.15 : -Math.sin(q.walk + a * Math.PI) * s * .8 : m === 1 ? .75 + Math.sin(q.walk * .8 + a * Math.PI) * .35 : Math.sin(q.walk + a * Math.PI) * s; });
-    const d = Math.hypot(q.x - X.cam.position.x, q.y - X.cam.position.y, q.z - X.cam.position.z), e = clamp(d / 7, .7, 5); q.s.position.set(q.x, q.y + (m === 2 ? 1.75 : m === 1 ? 2.05 : m > 2 ? 1.2 : 1.9) + e * .1, q.z); q.s.scale.set(1.1 * e, .275 * e, 1); q.s.visible = d < 260;
-    if (q.bub) { if (performance.now() > q.bubT) hush(q); else { const w = 1.7 * Math.min(e, 2.4); q.bub.position.copy(q.s.position); q.bub.position.y += .15 * e; q.bub.scale.set(w, w / 2, 1); q.bub.visible = d < 60; } }
+  let order = 0; const inCar = X.P.car && !X.P.third; for (const q of peers.values()) {
+    const T = q.T; if (!T) continue; if (q.mode === 2 && T.v && (T.t = (T.t || 0) + dt) < 1) { T.cy += T.v * Math.tan(T.st) / 2.66 * dt; T.x -= Math.sin(T.cy) * T.v * dt; T.z -= Math.cos(T.cy) * T.v * dt; } /* 다음 소식까지 차가 가던 대로 */ if (q.seat) { const C = X.car; Object.assign(q, { x: C.x, y: C.y, z: C.z }); Object.assign(T, { x: C.x, y: C.y, z: C.z }); } const ox = q.x, oz = q.z; q.x += (T.x - q.x) * k; q.y += (T.y - q.y) * k; q.z += (T.z - q.z) * k; q.yaw = arc(q.yaw, q.mode === 2 ? T.cy : T.yaw); const sp = dt ? Math.hypot(q.x - ox, q.z - oz) / dt : 0; q.sp += (sp - q.sp) * Math.min(1, dt * 6); q.walk += q.sp * dt * 3; const m = q.mode;
+    if (q.seat == null) { X.unseat(q.b); q.b.position.set(q.x, q.y + (m === 1 ? .12 : m > 2 ? -.7 : 0), q.z); q.b.rotation.y = q.yaw; } const s = Math.min(1, q.sp / 3) * .65; if (!LK.pose(q.b, q.seat != null ? 5 : m > 2 ? m : 0, q.seat === 0 ? [0, 0] : m === 3 && Math.hypot(T.x - TH.STOOL.x, T.z - TH.STOOL.z) < .2 ? [0, 0] : null)) q.limb.forEach((l, i) => { const a = i >> 1, arm = i & 1; l.rotation.x = arm ? m === 1 ? 1.15 : -Math.sin(q.walk + a * Math.PI) * s * .8 : m === 1 ? .75 + Math.sin(q.walk * .8 + a * Math.PI) * .35 : Math.sin(q.walk + a * Math.PI) * s; });
+    const d = Math.hypot(q.x - X.cam.position.x, q.y - X.cam.position.y, q.z - X.cam.position.z), e = clamp(d / 7, .7, 5); q.s.position.set(q.x, q.y + (q.seat != null ? 1.75 + .3 * e * order++ : m === 1 ? 2.05 : m > 2 ? 1.2 : 1.9) + e * .1, q.z); q.s.scale.set(1.1 * e, .275 * e, 1); q.s.visible = d < 260 && !(inCar && q.seat != null);
+    if (q.bub) { if (performance.now() > q.bubT) hush(q); else { const w = 1.7 * Math.min(e, 2.4); q.bub.position.copy(q.s.position); q.bub.position.y += .15 * e; q.bub.scale.set(w, w / 2, 1); q.bub.visible = d < 60 && !(inCar && q.seat != null); } }
     if (m === 2) X.setCar(q.x, q.y, q.z, q.yaw, T.st, T.v); if (m === 1) X.setBike(q.x, q.z, q.yaw + Math.PI / 2, q.y);
   }
 }
