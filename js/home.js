@@ -1,9 +1,10 @@
 // 10-21 집 외부. 좌표: 대문 중앙이 (0,0), -x = 집 쪽(서), +z = 남, 단위 m
-import { THREE, tree, shrub, thuja, solid, rng, withCut, KEEP } from './kit.js';
+import { THREE, tree, shrub, thuja, solid, rng, withCut, KEEP, cutAt } from './kit.js';
 export const F = .6; // 실내 바닥 높이
 // 0.6배 사진의 문 높이(문틀 2.13 m)를 자로 삼아 다시 잰 값
 export const UP = .4, NZ = [[-3.24, -.7]], SOUTH = 1.0, NORTH = -1.2, HT = 3.35 + UP;
 // 실내 사진 30장을 한꺼번에 풀어 잡은 벽면 (안쪽 면 기준). 거실만 앞(동)으로 나오고 현관·동쪽 방은 안으로 들어간 ㄱ자
+export const SPAWN = []; // 들고 옮길 수 있는 물건의 자리
 export const PLAN = { W: -28.8, N: -6.1, X0: -26.6, V: -23.45, LW: -25.24, E: -20.16, EE: -22, BW: -26.3, EB: -20.8, HN: -2.9, HS: -.94, LN: -1.25, LS: 2.97, S: 7.33, UE: -27.02, US: 5.52, DV: -25.45 };
 const PI = Math.PI, BACK = 9.9; // 뒤란 담
 
@@ -94,7 +95,7 @@ function southBuildings(B, doors) {
   B.box('concDark', -17.02, 2.72, 5.38, -12.75, 2.75, 10.42, false).box('conc', -17.02, .03, 5.38, -12.75, .05, 10.42, false).box('conc', -17, .05, 10.38, -12.76, 2.7, 10.41, false).box('woodDark', -16.4, 2.2, 10.35, -16, 2.55, 10.39, false).box('mint', -17, 2.66, 10.36, -12.76, 2.7, 10.4, false);
   for (let i = 0; i < 9; i++) B.box('plank', -16.6 + i * .2, .05, 8.4, -16.48 + i * .2, .17, 9.9, false); solid(-16.7, 0, 8.4, -14.8, .9, 9.9);
   for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (r < 4 || c < 2) B.lump('sackGreen', -16.2 + c * .62 + (r % 2) * .05, .27 + r * .17, 9.15, .34, .12, .5, r + c * 3, 12, .07);
-  B.lump('sky', -15, .75, 9.1, .4, .25, .5, 3); crate(B, -16.7, .05, 10, 'yellow', 4); crate(B, -13.6, .05, 8.2, 'yellow', 1); crate(B, -13.2, .05, 9, 'yellow', 2); for (let i = 0; i < 7; i++) B.ball('red', -13.75 + (i % 3) * .14, .38, 8.1 + (i % 2) * .15, .075); for (const [x, z] of [[-13.1, 9.9], [-13.6, 10.1], [-14.1, 10]]) B.cyl('woodRed', x, .05, z, .2, .24, .55, 16).cyl('red', x, .6, z, .25, .23, .05, 16);
+  B.lump('sky', -15, .75, 9.1, .4, .25, .5, 3); crate(B, -16.7, .05, 10, 'yellow', 4); crate(B, -13.6, .05, 8.2, 'yellow', 1); crate(B, -13.2, .05, 9, 'yellow', 2); for (let i = 0; i < 7; i++) SPAWN.push(['apple', cutAt('x', -13.75 + (i % 3) * .14), cutAt('y', .05) + .345, cutAt('z', 8.1 + (i % 2) * .15), i]); for (const [x, z] of [[-13.1, 9.9], [-13.6, 10.1], [-14.1, 10]]) B.cyl('woodRed', x, .05, z, .2, .24, .55, 16).cyl('red', x, .6, z, .25, .23, .05, 16);
   B.tube('black', [-14.6, 2.72, 7.6], [-14.6, 2.45, 7.6], .008).cyl('lamp', -14.6, 2.25, 7.6, .025, .03, .2, 8);
 
   // 긴 차양 (회색 철골 + 판넬)

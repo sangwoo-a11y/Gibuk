@@ -69,6 +69,7 @@ const rank = k => { if (BASE.has(k)) return 0; const i = RANK.findIndex(r => r &
 export const mats = {};
 export function mat(k) {
   if (mats[k]) return mats[k];
+  if (k.includes('#')) return mats[k] = mat(k.split('#')[0]).clone(); // 방마다 따로 켜는 등: 'lamp#거실'
   if (k.startsWith('@')) { const m = mats[k] = new THREE.MeshStandardMaterial({ map: tex(k.slice(1)), roughness: .6, polygonOffset: true, polygonOffsetUnits: -9 }); if (k === '@door') m.color.setRGB(1.6, 1.5, 1.35); return m; }
   const d = DEF[k]; if (!d) throw new Error('재질 없음: ' + k);
   const o = { ...(d[5] || {}) }, bump = o.bump; delete o.bump;
