@@ -3,9 +3,9 @@ import { THREE, Builder, rng, solidR, solid, tree } from './kit.js';
 import { Hm, gable, ribbon, merge, pondLevel, roadDist } from './world.js';
 import { mat } from './kit.js';
 const PI = Math.PI, E = .349; // 진짜 동서 방향
-export const PLACES = []; // [이름, x, z, 바라보는 각] 지도틀
+export const LOTS = [], PLACES = []; // [이름, x, z, 바라보는 각] 지도틀
 // 회전한 건물 틀: u 오른쪽, v 앞
-function frame(B, x, z, ry, w, d) {
+function frame(B, x, z, ry, w, d) { LOTS.push([x, z, w, d, ry]);
   const c = Math.cos(ry), s = Math.sin(ry), P = (u, v) => [x + u * c + v * s, z - u * s + v * c]; let lo = 1e9, y = -1e9; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const g = Hm(...P(a * w / 2, b * d / 2)); lo = Math.min(lo, g); y = Math.max(y, g); } y += .12;
   const q = (k, u, y0, v, a, h, b, rx = 0, rz = 0) => { const p = P(u, v); B.obox(k, p[0], y + y0 + h / 2, p[1], a, h, b, ry, rx, rz); }, base = (u, v, a, b) => { const p = P(u, v); B.obox('conc', p[0], (lo - .6 + y) / 2, p[1], a, y - lo + .6, b, ry); solidR(p[0], p[1], a, b, ry, lo - .6, y); };
   const col = (u, v, a, b, h, y0 = 0) => { const p = P(u, v); solidR(p[0], p[1], a, b, ry, y + y0 - (y0 ? 0 : 1), y + y0 + h); };

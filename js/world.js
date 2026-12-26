@@ -143,6 +143,7 @@ function building(B, rec, R, full) {
 }
 function hip4(B, k, x, y, z, w, d, h, ry) { const c = Math.cos(ry), s = Math.sin(ry), P = (u, v, e) => [x + u * c + v * s, y + e, z - u * s + v * c], a = w / 2, b = d / 2, r = Math.max(0, a - b); B.quad(k, P(-a, b, 0), P(a, b, 0), P(r, 0, h), P(-r, 0, h)).quad(k, P(a, -b, 0), P(-a, -b, 0), P(-r, 0, h), P(r, 0, h)).quad(k, P(a, b, 0), P(a, -b, 0), P(r, 0, h), P(r, 0, h)).quad(k, P(-a, -b, 0), P(-a, b, 0), P(-r, 0, h), P(-r, 0, h)).quad('capWhite', P(-a, -b, 0), P(a, -b, 0), P(a, b, 0), P(-a, b, 0)); }
 function streamDist(x, z) { let d = 1e9; if (x > -250) return d; for (const [p, , c] of W.water) if (!p) for (let i = 0; i < c.length - 2; i += 2) { const ux = c[i + 2] - c[i], uz = c[i + 3] - c[i + 1], t = Math.max(0, Math.min(1, ((x - c[i]) * ux + (z - c[i + 1]) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - c[i] - ux * t, z - c[i + 1] - uz * t)); } return d; }
+export const lots = more => W.near.concat(W.far, more).map(([x, z, w, d, r]) => { const c = Math.cos(r), s = Math.sin(r); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => toHome(x + a * w / 2 * c + b * d / 2 * s, z - a * w / 2 * s + b * d / 2 * c)); }); // 지도에 그릴 건물 바닥 모양
 export const BRIDGE = [0, 0], HALL = [0, 0], ELD = [0, 0];
 export function buildVillage(g) {
   const R = rng(333), ch = {}, at = (x, z) => ch[Math.round(x / 260) + ',' + Math.round(z / 260)] ||= new Builder('v');
