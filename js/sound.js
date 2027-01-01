@@ -1,6 +1,7 @@
 // 소리: 파일 없이 그 자리에서 만들어 낸다. 첫 손짓 뒤에만 켜진다 (브라우저 규칙)
 let A = null, out, noiseB; const ear = { x: 0, y: 0, z: 0 };
-export function wake() { try { if (!A) { A = new (window.AudioContext || window.webkitAudioContext)(); const c = A.createDynamicsCompressor(); out = A.createGain(); out.gain.value = .7; out.connect(c).connect(A.destination); noiseB = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (A.state === 'suspended') A.resume(); } catch { } }
+export function wake() { try { if (!A) { A = new (window.AudioContext || window.webkitAudioContext)(); const c = A.createDynamicsCompressor(); out = A.createGain(); out.gain.value = .7; out.connect(c).connect(A.destination); noiseB = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (A.state !== 'running') A.resume(); } catch { } }
+export const ctx = () => A;
 export function listen(p) { ear.x = p.x; ear.y = p.y; ear.z = p.z; }
 const far = p => p ? 1 / (1 + ((p.x - ear.x) ** 2 + (p.y - ear.y) ** 2 + (p.z - ear.z) ** 2) / 6) : 1;
 function tone(f, t, len, vol, type = 'sine', f2 = f) { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + .02); }

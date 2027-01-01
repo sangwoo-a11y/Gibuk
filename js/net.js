@@ -29,7 +29,7 @@ function status(m, bad) {
   $('say').hidden = !ready; voiceUi(); if (!ready) chat(false); $('netmsg').textContent = m; $('netmsg').classList.toggle('bad', !!bad); $('net').textContent = !on ? '같이하기' : ready ? `같이 ${peers.size + 1}명` : '연결 중'; $('nethead').textContent = on ? R.n : '같이하기'; $('netoff').hidden = on; $('neton').hidden = $('netout').hidden = !on;
   const l = $('netlist'); l.textContent = ''; if (ready) for (const [n, c, v] of [[nick + ' (나)', 0xe9e3d5, V.state()], ...[...peers.values()].map(q => [q.name, q.color, q.vo ? q.vm ? 'mute' : 'on' : 'off'])]) { const e = document.createElement('li'), d = document.createElement('i'); d.style.background = '#' + c.toString(16).padStart(6, '0'); e.append(d, n); if (v !== 'off') { const m = document.createElement('small'); m.textContent = v === 'on' ? '마이크 켬' : '듣는 중'; e.append(m); } l.append(e); } if (host()) LB.tell(); rooms();
 }
-function voiceUi() { const v = V.state(), b = $('voice'); b.hidden = !ready; b.dataset.v = v; b.textContent = { off: '음성', on: '마이크 켬', mute: '마이크 끔', hear: '듣기만' }[v]; b.setAttribute('aria-label', { off: '음성 대화 켜기', on: '마이크 끄기', mute: '마이크 켜기', hear: '마이크 켜기' }[v]); $('voff').hidden = v === 'off'; }
+function voiceUi() { const v = V.state(), b = $('voice'); b.hidden = !ready; b.dataset.v = v; const n = [...peers.values()].filter(q => q.vo).length; b.classList.toggle('call', v === 'off' && n > 0); b.textContent = { off: n ? `음성 ${n}명` : '음성', on: '마이크 켬', mute: '마이크 끔', hear: '듣기만' }[v]; b.setAttribute('aria-label', { off: '음성 대화 켜기', on: '마이크 끄기', mute: '마이크 켜기', hear: '마이크 켜기' }[v]); $('voff').hidden = v === 'off'; }
 const host = () => ready && ![...peers.values()].some(p => p.j < joined || p.j === joined && p.id < me);
 let sure = ''; function rooms() { // 모임 목록 그리기
   const u = $('rooms'), L = LB.list(), st = LB.state(), k = JSON.stringify([L, st, sure]); if (on || k === sig) return; sig = k; const had = u.contains(document.activeElement) && document.activeElement.dataset.k; u.textContent = ''; $('roommsg').textContent = st === 'bad' ? '모임을 찾지 못했어요. 인터넷을 확인해 주세요.' : L.length ? '' : st === 'wait' ? '모임을 찾는 중이에요.' : '아직 모임이 없어요. 아래에서 만들어 보세요.';
@@ -89,6 +89,7 @@ function got(d) {
   else if (d.t === 'say') { const m = words(d.a), now = performance.now(); q.talk = (q.talk || []).filter(t => now - t < 6000); if (!m || q.talk.length > 5) return; q.talk.push(now); line(q.name, m, q.color); bubble(q, m); play('pop', { x: q.x, y: q.y + 1.6, z: q.z }); }
   else if (d.t === 'yut') receive(d.a);
   else if (d.t === 'vo') V.heard(q, d);
+  else if (d.t === 'au') V.audio(q, d);
   else if (d.t === 'rtc') V.signal(q, d);
   else if (d.t === 'book') changed();
   else if (d.t === 'time') X.setHour(d.a, true);
@@ -103,7 +104,7 @@ const full = () => ({ hr: X.clock(), ...TH.snapshot(), ...Object.fromEntries(Obj
 function pump() {
   LB.want(on ? host() : !$('netbox').hidden); if (!on) return; const now = performance.now(); if (now - beat > 25000) { beat = now; if (ws?.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) })); }
   for (const [id, q] of peers) if (now - q.seen > 14000) gone(id); if (!ready || !peers.size) return;
-  const n = peers.size + 1, gap = 1000 / Math.max(1.2, Math.min(6, 60 / (n * n) * (driving() ? 2 : 1))); if (now - last < gap) return; const P = X.P, C = X.car, p = [P.x, P.y, P.z, P.sit ? P.sit.yaw : P.yaw, P.car ? P.seat ? 4 + P.seat : 2 : P.bike ? 1 : P.sit ? P.sit.floor ? 4 : 3 : 0, driving() ? C.v : P.sp || 0, driving() ? C.st : 0, C.yaw].map(r3), s = P.car && P.seat ? 'seat' + P.seat : p.slice(0, P.car ? 8 : 5).join(); if (s === lastS && now - last < 4000) return; last = now; lastS = s; send({ t: 'p', p });
+  const n = peers.size + 1, gap = 1000 / Math.max(1.2, Math.min(6, (V.relaying() ? 36 : 60) / (n * n) * (driving() ? 2 : 1))); if (now - last < gap) return; const P = X.P, C = X.car, p = [P.x, P.y, P.z, P.sit ? P.sit.yaw : P.yaw, P.car ? P.seat ? 4 + P.seat : 2 : P.bike ? 1 : P.sit ? P.sit.floor ? 4 : 3 : 0, driving() ? C.v : P.sp || 0, driving() ? C.st : 0, C.yaw].map(r3), s = P.car && P.seat ? 'seat' + P.seat : p.slice(0, P.car ? 8 : 5).join(); if (s === lastS && now - last < 4000) return; last = now; lastS = s; send({ t: 'p', p });
 }
 export function stepNet(dt) { // 화면마다: 남의 자리를 부드럽게 따라간다
   const k = 1 - Math.exp(-dt * 7), arc = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
